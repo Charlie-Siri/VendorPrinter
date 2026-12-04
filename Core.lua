@@ -21,7 +21,7 @@ local DB_DEFAULTS = {
     settings = {
         learnedOnly = false,
         showIncomplete = true,
-        autoScanAH = true,
+        scanOnOpen = "ask", -- when the AH opens: "ask" (prompt: full / item scan / not now), "auto" (scan right away), "off"
         ahDepth = 20,   -- units averaged for the AH price
         crafts = 10,    -- crafts used for shopping lists
         search = "",
@@ -195,6 +195,12 @@ ns.On("ADDON_LOADED", function(_, loaded)
     ns.InitLog()
     VendorPrinterDB = VendorPrinterDB or {}
     VendorPrinterCharDB = VendorPrinterCharDB or {}
+    -- 0.2.0: "Auto-scan AH" became scanOnOpen (ask by default). Auto-scan off stays off.
+    local old = VendorPrinterDB.settings
+    if old and old.scanOnOpen == nil then
+        if old.autoScanAH == false then old.scanOnOpen = "off" end
+        old.autoScanAH = nil
+    end
     ApplyDefaults(VendorPrinterDB, DB_DEFAULTS)
     ApplyDefaults(VendorPrinterCharDB, CHAR_DEFAULTS)
     ns.db = VendorPrinterDB
@@ -223,8 +229,8 @@ ns.On("ADDON_LOADED", function(_, loaded)
         ns.db.ahScanTime and date("%Y-%m-%d %H:%M", ns.db.ahScanTime) or "never",
         ns.db.ahReagentScanTime and date("%Y-%m-%d %H:%M", ns.db.ahReagentScanTime) or "never")
     local s = ns.db.settings
-    log.info("Settings: learnedOnly=%s showIncomplete=%s autoScanAH=%s ahDepth=%s crafts=%s search=%q tab=%s modules: ah=%s flips=%s tooltip=%s",
-        tostring(s.learnedOnly), tostring(s.showIncomplete), tostring(s.autoScanAH), tostring(s.ahDepth),
+    log.info("Settings: learnedOnly=%s showIncomplete=%s scanOnOpen=%s ahDepth=%s crafts=%s search=%q tab=%s modules: ah=%s flips=%s tooltip=%s",
+        tostring(s.learnedOnly), tostring(s.showIncomplete), tostring(s.scanOnOpen), tostring(s.ahDepth),
         tostring(s.crafts), tostring(s.search), tostring(s.tab), tostring(s.modules.ah), tostring(s.modules.flips),
         tostring(s.tooltip))
 end)
@@ -310,6 +316,14 @@ SlashCmdList.VENDORPRINTER = function(input)
         ns.StartAHScan(true)
     elseif cmd == "reagents" then
         ns.StartReagentScan(true)
+    elseif cmd:match("^onopen") then
+        local mode = cmd:match("^onopen%s+(%a+)")
+        if mode == "ask" or mode == "auto" or mode == "off" then
+            ns.db.settings.scanOnOpen = mode
+            log.info("scanOnOpen set to %s", mode)
+            ns.Refresh()
+        end
+        ns.Print("When the AH opens: %s. Change: /vp onopen ask|auto|off.", ns.ScanOnOpenText())
     elseif cmd == "report" or cmd == "earnings" then
         ns.ToggleReport()
     elseif cmd == "debug" then

@@ -28,7 +28,7 @@ Modules toggle with `/vp module ah|flips [on|off]`; off removes the tab, the ext
 
 Both windows (`/vp` and `/vp report`) resize by dragging the grip in their bottom-right corner; the size is saved. The main window's name column takes the extra width (minimum 640x300); the earnings window grows from its normal size and shows more recent transactions when taller.
 
-Commands: `/vp`, `/vp report`, `/vp scan`, `/vp reagents`, `/vp depth <n>`, `/vp progress <milestones|all|off>`, `/vp tooltip`, `/vp module ah|flips [on|off]`, `/vp merchant [on|off]`, `/vp sound`, `/vp flipmin <silver> [percent]`, `/vp ahpanel`, `/vp log ...`, `/vp debug`, `/vp reset`, `/vp forget`, `/vp help`.
+Commands: `/vp`, `/vp report`, `/vp scan`, `/vp reagents`, `/vp onopen ask|auto|off`, `/vp depth <n>`, `/vp progress <milestones|all|off>`, `/vp tooltip`, `/vp module ah|flips [on|off]`, `/vp merchant [on|off]`, `/vp sound`, `/vp flipmin <silver> [percent]`, `/vp ahpanel`, `/vp log ...`, `/vp debug`, `/vp reset`, `/vp forget`, `/vp help`.
 
 ## AH scanning
 
@@ -42,7 +42,7 @@ Reagent scan passes:
 2. **Detail**: per-item `SendSearchQuery` for the depth price, only for AH-bought reagents of recipes still profitable (vendor or AH sale) or of unknown value at quick prices. Depth price >= cheapest price, so recipes losing money at cheapest prices are safely skipped.
 Without `SearchForItemKeys` the scan falls back to detail-checking every reagent.
 
-Auto-scan on AH open: full scan if off cooldown, else a reagent scan if the newest prices are older than 10 minutes. A reagent scan stops when the AH closes or a full scan starts; clicking its button again stops it. A reagent with zero listings has its old AH price removed; unanswered items keep their old price and a warning is printed. Note: reagent searches can show up in Blizzard's AH browse pane while running.
+Opening the AH scans nothing until you say so. A small **Scan the Auction House?** window (`AHScanAsk.lua`, shared with AuctionTides and WaylaidWise: one window for all of them) offers **Full scan (every addon)** if it's off cooldown (one request that every one of these addons reads, whoever asked for it), **VendorPrinter: Scan items** if the newest prices are older than 10 minutes, and **Not now**. The window's "AH open:" button or `/vp onopen ask|auto|off` changes this: `auto` scans right away as before (full scan if off cooldown, else the item scan), `off` never asks. A reagent scan stops when the AH closes or a full scan starts; clicking its button again stops it. A reagent with zero listings has its old AH price removed; unanswered items keep their old price and a warning is printed. Note: reagent searches can show up in Blizzard's AH browse pane while running.
 
 ## Earnings report (`Ledger.lua`, `Report.lua`)
 
@@ -103,7 +103,8 @@ Every meaningful action is logged (events, scan decisions and their reasons, per
 | `Resize.lua` | `ns.MakeResizable`: bottom-right drag grip, resize bounds, saved window size |
 | `Sort.lua` | Clickable column headers (ascending, descending, off) and the stable row sort |
 | `Progress.lua` | On-screen progress bar, chat milestones, ETA for long actions |
-| `Prices.lua` | Merchant price recording, full AH scan (chunked, depth price, timeout), reagent scan (throttle-aware queue), auto-scan choice |
+| `AHScanAsk.lua` | The shared "Scan the Auction House?" prompt (same file in AuctionTides and WaylaidWise; the newest copy wins) |
+| `Prices.lua` | Merchant price recording, full AH scan (ours or another addon's; chunked, depth price, timeout), reagent scan (throttle-aware queue), what to offer or run when the AH opens |
 | `Recipes.lua` | Reads the open profession window, merges into per-character data; opens a recipe from a row click |
 | `Calc.lua` | Cheapest source per reagent, profit/ROI, filters + sort, shopping lists |
 | `Ledger.lua` | Earnings ledger: purchases, crafts and sales confirmed by money changes, stock lots, profit per activity |

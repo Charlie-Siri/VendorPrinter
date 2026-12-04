@@ -24,7 +24,7 @@ local HEADERS = {
     flips = { "Item", "Vendor price", "AH net", "Profit each", "Profit %" },
 }
 
-local frame, scroll, content, statusText, scanButton, reagentButton, emptyText
+local frame, scroll, content, statusText, scanButton, reagentButton, onOpenButton, emptyText
 local headers, tabButtons = {}, {}
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
@@ -281,6 +281,7 @@ local function UpdateStatus()
     text, enabled = ns.ItemScanButtonState()
     reagentButton:SetText(text)
     reagentButton:SetEnabled(enabled)
+    onOpenButton:SetText("AH open: " .. (({ ask = "Ask", auto = "Auto scan", off = "Off" })[ns.db.settings.scanOnOpen] or "?"))
 end
 
 local function UpdateTabs()
@@ -456,7 +457,18 @@ local function CreateWindow()
     -- Row 1: filters + AH scans
     CreateCheck("Learned only", 12, "learnedOnly")
     CreateCheck("Show missing prices", 120, "showIncomplete")
-    CreateCheck("Auto-scan AH", 270, "autoScanAH")
+    -- When the AH opens: ask / scan right away / nothing. Click to cycle.
+    onOpenButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    onOpenButton:SetSize(120, 20)
+    onOpenButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 272, -30)
+    onOpenButton:SetScript("OnClick", function()
+        local s = ns.db.settings
+        s.scanOnOpen = ({ ask = "auto", auto = "off", off = "ask" })[s.scanOnOpen] or "ask"
+        log.info("Setting scanOnOpen = %s (button)", s.scanOnOpen)
+        UpdateStatus()
+    end)
+    SimpleTooltip(onOpenButton, "When the AH opens",
+        "Ask: a prompt offers a full scan or an item scan, or Not now (default).\nAuto: scan right away (full scan if off cooldown, else items if prices are over 10 minutes old).\nOff: never; use the scan buttons.\nClick to change.")
 
     scanButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     scanButton:SetSize(120, 22)

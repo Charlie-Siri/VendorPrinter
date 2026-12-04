@@ -216,17 +216,39 @@ local function ProcessReplicate()
     step()
 end
 
+-- Ours: read right away. Another addon's (AuctionTides, WaylaidWise, or the shared "Scan the AH?" prompt): the data
+-- streams in and the event fires several times, so read it once it settles, and count it for the shared cooldown.
+local lastProcessed = -math.huge
+local settleToken
 ns.On("REPLICATE_ITEM_LIST_UPDATE", function()
-    if not scanPending then
-        log.debug("REPLICATE_ITEM_LIST_UPDATE ignored: no scan of ours pending")
-        return
-    end
     if scanPending == "processing" then
         log.debug("REPLICATE_ITEM_LIST_UPDATE ignored: already processing")
         return
     end
-    scanPending = "processing"
-    ProcessReplicate()
+    if scanPending == true then
+        scanPending = "processing"
+        lastProcessed = GetTime()
+        ProcessReplicate()
+        return
+    end
+    if GetTime() - lastProcessed < 60 then
+        log.debug("REPLICATE_ITEM_LIST_UPDATE ignored: stragglers of a scan already read")
+        return
+    end
+    if not ns.ahOpen then return end
+    local token = {}
+    settleToken = token
+    ns.After(1, "ForeignReplicateSettle", function()
+        if settleToken ~= token or scanPending then return end
+        log.info("Full scan data from another addon's request: reading it")
+        ns.db.ahScanStarted = time()   -- the server cooldown is shared
+        if ns.IsReagentScanning() then ns.StopReagentScan() end
+        scanPending = "processing"
+        lastProcessed = GetTime()
+        fullScanStartedAt = GetTime()
+        ns.Progress.Start("Full AH scan (another addon's)")
+        ProcessReplicate()
+    end)
 end)
 
 function ns.IsAHScanning() return scanPending ~= false end
@@ -676,17 +698,62 @@ ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(_, itemKey)
 end)
 
 ---------------------------------------------------------------------------
--- Auto scan on opening the AH: full scan if allowed (fastest, covers
--- everything), otherwise the reagent scan if prices are getting old.
+-- Opening the AH. settings.scanOnOpen:
+--   "ask"  (default) the shared "Scan the Auction House?" prompt (AHScanAsk.lua) offers a full scan if it's off
+--          cooldown and an item scan if prices are over 10 minutes old; nothing runs until you pick.
+--   "auto" scan right away: full scan if off cooldown, otherwise the item scan if prices are getting old.
+--   "off"  nothing; use the scan buttons or /vp scan, /vp reagents.
 ---------------------------------------------------------------------------
+function ns.ScanOnOpenText()
+    return ({ ask = "ask whether to scan", auto = "scan right away", off = "don't scan" })[ns.db.settings.scanOnOpen] or "?"
+end
+
+local function PricesAge()
+    local newest = math.max(ns.db.ahScanTime or 0, ns.db.ahReagentScanTime or 0)
+    return newest > 0 and (time() - newest) or nil
+end
+
+local function AgeText(age)
+    if not age then return "no AH prices yet" end
+    if age < 3600 then return ("prices %d min old"):format(math.floor(age / 60)) end
+    if age < 2 * 86400 then return ("prices %d h old"):format(math.floor(age / 3600)) end
+    return ("prices %d days old"):format(math.floor(age / 86400))
+end
+
+local function AskToScan(cooldown, age)
+    local offers = {}
+    if cooldown == 0 then
+        offers[#offers + 1] = { kind = "full", label = "Full scan", run = function()
+            log.info("Prompt: full scan picked")
+            ns.StartAHScan(true)
+        end }
+    end
+    if age == nil or age > AUTO_REAGENT_AGE then
+        offers[#offers + 1] = { kind = "quick", label = "Scan items", run = function()
+            log.info("Prompt: item scan picked")
+            ns.StartReagentScan(true)
+        end, tip = "Reagents, crafted items and vendor flips: batched searches, no cooldown. Can take a while with many recipes." }
+    end
+    if #offers == 0 then
+        log.info("Scan prompt: nothing to offer (full scan cooldown %ds, %s)", cooldown, AgeText(age))
+        return
+    end
+    log.info("Scan prompt: offering %d choice(s) (full scan cooldown %ds, %s)", #offers, cooldown, AgeText(age))
+    AHScanAsk.Offer("VendorPrinter", offers, AgeText(age))
+end
+
+AHScanAsk.OnChoice("VendorPrinter", function(choice) log.info("Scan prompt answered: %s", choice) end)
+
 ns.On("AUCTION_HOUSE_SHOW", function()
     ns.ahOpen = true
+    local mode = ns.db.settings.scanOnOpen
     local cooldown = ns.AHScanCooldown()
-    local newest = math.max(ns.db.ahScanTime or 0, ns.db.ahReagentScanTime or 0)
-    local age = newest > 0 and (time() - newest) or nil
-    log.info("AH opened: autoScan=%s, full scan cooldown %ds, newest prices %s",
-        tostring(ns.db.settings.autoScanAH), cooldown, age and (age .. "s old") or "never")
-    if ns.db.settings.autoScanAH then
+    local age = PricesAge()
+    log.info("AH opened: scanOnOpen=%s, full scan cooldown %ds, newest prices %s",
+        tostring(mode), cooldown, age and (age .. "s old") or "never")
+    if mode == "ask" then
+        AskToScan(cooldown, age)
+    elseif mode == "auto" then
         if cooldown == 0 then
             log.info("Auto-scan decision: full scan (off cooldown)")
             ns.StartAHScan(false)
@@ -696,6 +763,8 @@ ns.On("AUCTION_HOUSE_SHOW", function()
         else
             log.info("Auto-scan decision: none (prices fresh enough)")
         end
+    else
+        log.info("Scan on open: off")
     end
     ns.Refresh()
 end)

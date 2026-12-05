@@ -1,12 +1,13 @@
 ## Interface: 16001
 ## Title: Vendor Printer
 ## Notes: Finds recipes that make money when you buy reagents (AH or vendor, whichever is cheaper) and sell the result to a vendor.
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariables: VendorPrinterDB, VendorPrinterLog
 ## SavedVariablesPerCharacter: VendorPrinterCharDB
 
 Log.lua
 AHScanAsk.lua
+AHButtons.lua
 Core.lua
 Resize.lua
 Sort.lua

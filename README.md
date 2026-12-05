@@ -67,7 +67,7 @@ Alt+left-click on a merchant item button (merchant tab only; this replaces the g
 
 ## AH panel (`AHPanel.lua`)
 
-A small panel docked to the right of `AuctionHouseFrame` with Full scan (shows cooldown), Scan items (shows progress, click to stop) and Open list, plus price age. Button states come from `ns.FullScanButtonState` / `ns.ItemScanButtonState`, shared with the main window. `/vp ahpanel` toggles it; `/vp scan` and `/vp reagents` still work.
+A small panel docked to the right of `AuctionHouseFrame` with Full scan (shows cooldown), Scan items (shows progress, click to stop) and Open list, plus price age. Button states come from `ns.FullScanButtonState` / `ns.ItemScanButtonState`, shared with the main window. `/vp ahpanel` toggles it; `/vp scan` and `/vp reagents` still work. A **Vendor Printer** button under the AH window opens the list too (no need to type `/vp`); it shares one row with the Auction Tides, Farm Folio and WaylaidWise buttons (`AHButtons.lua`, the same file in each addon, newest version wins).
 
 ## Item tooltips
 

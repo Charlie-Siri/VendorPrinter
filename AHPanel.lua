@@ -104,3 +104,10 @@ end)
 function ns.SetAHPanelShown(shown)
     if panel then panel:SetShown(shown and ns.ahOpen) end
 end
+
+-- Under the AH window, in the row of addon buttons the AH addons share (AHButtons.lua): opens the list like /vp.
+AHButtonRow.Add("VendorPrinter", 4, "Vendor Printer", "Vendor Printer",
+    "Your recipes and flips, priced from the AH and the vendors (/vp).", function()
+        log.info("AH button: open list clicked")
+        ns.ToggleWindow()
+    end)

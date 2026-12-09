@@ -1,4 +1,6 @@
 -- AHPanel: small panel docked to the right of the Auction House window with the scan buttons.
+-- "Scan auctions" asks Auction Tides (AuctionTidesAPI) to rescan just the items you have up: its AH Price column on
+-- the Auctions tab is where undercuts show. Without Auction Tides the button stays gray and says why.
 local _, ns = ...
 local log = ns.Logger("AHPanel")
 
@@ -12,6 +14,9 @@ local function Update()
     text, enabled = ns.ItemScanButtonState()
     panel.items:SetText(text)
     panel.items:SetEnabled(enabled)
+    text, enabled = ns.AuctionsScanButtonState()
+    panel.auctions:SetText(text)
+    panel.auctions:SetEnabled(enabled)
 
     local newest = math.max(ns.db.ahScanTime or 0, ns.db.ahReagentScanTime or 0)
     if newest > 0 then
@@ -21,6 +26,24 @@ local function Update()
     else
         panel.status:SetText("No AH prices yet")
     end
+end
+
+local function TidesAPI()
+    local api = _G.AuctionTidesAPI
+    return type(api) == "table" and api.ScanMyAuctions and api.MyAuctionsScanState and api or nil
+end
+
+-- Label, enabled, tooltip line. Our own scans share the AH's search results, so wait for them to finish.
+function ns.AuctionsScanButtonState()
+    local api = TidesAPI()
+    if not api then
+        return "Scan auctions", false, "Needs the Auction Tides addon: its AH Price column on the Auctions tab shows who undercuts you."
+    end
+    local text, enabled, tip = api.MyAuctionsScanState()
+    if enabled and not text:find("^Stop") and (ns.IsAHScanning() or ns.IsReagentScanning()) then
+        return text, false, "Wait for Vendor Printer's scan to finish."
+    end
+    return text, enabled, tip
 end
 
 local function Button(label, y, onClick, tipTitle, tipBody)
@@ -46,7 +69,7 @@ local function CreatePanel()
         return
     end
     panel = CreateFrame("Frame", "VendorPrinterAHPanel", parent, "BackdropTemplate")
-    panel:SetSize(160, 132)
+    panel:SetSize(160, 158)
     panel:SetPoint("TOPLEFT", parent, "TOPRIGHT", 2, -28)
     panel:SetBackdrop({
         bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -73,7 +96,16 @@ local function CreatePanel()
             :format(#list, counts.reagents, counts.outputs, counts.vendor)
     end)
 
-    Button("Open list", -82, function()
+    panel.auctions = Button("Scan auctions", -82, function()
+        local api = TidesAPI()
+        log.info("AH panel: scan auctions clicked (%s)", api and ("Auction Tides API v" .. tostring(api.version)) or "Auction Tides missing")
+        if api then api.ScanMyAuctions() end
+    end, "Scan your auctions", function()
+        local _, _, tip = ns.AuctionsScanButtonState()
+        return tip
+    end)
+
+    Button("Open list", -108, function()
         log.info("AH panel: open list clicked")
         ns.ToggleWindow()
     end, "Vendor Printer", "Open the recipe and flip list (/vp).")

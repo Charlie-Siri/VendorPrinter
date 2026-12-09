@@ -1,5 +1,5 @@
 -- AHPanel: small panel docked to the right of the Auction House window with the scan buttons.
--- "Scan auctions" asks Auction Tides (AuctionTidesAPI) to rescan just the items you have up: its AH Price column on
+-- "Scan auctions" asks Auction Tides (AuctionTidesAPI) to search each item you have up live: its AH Price column on
 -- the Auctions tab is where undercuts show. Without Auction Tides the button stays gray and says why.
 local _, ns = ...
 local log = ns.Logger("AHPanel")

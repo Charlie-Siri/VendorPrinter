@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Vendor Printer
 ## Notes: Finds recipes that make money when you buy reagents (AH or vendor, whichever is cheaper) and sell the result to a vendor.
-## Version: 0.4.0
+## Version: 0.4.1
 ## SavedVariables: VendorPrinterDB, VendorPrinterLog
 ## SavedVariablesPerCharacter: VendorPrinterCharDB
 

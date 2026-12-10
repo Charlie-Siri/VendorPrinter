@@ -345,9 +345,10 @@ function ns.FinishReagentScan(stopped, reason)
     if not scan then return end
     reagentScan = nil
     local seconds = GetTime() - scan.started
-    log.info("Item scan %s%s after %.1fs | quick pass: %d items in %d batches, %d listed, %d not listed, %d batch timeouts (%.1fs) | detail pass: %d/%d items, %d listed, %d not listed, %d timeouts (%.1fs)",
+    log.info("Item scan %s%s after %.1fs | quick pass: %d items in %d batches, %d in the results, %d not (%d kept their price), %d kept a fresher full-scan price, %d batch timeouts (%.1fs) | detail pass: %d/%d items, %d listed, %d not listed, %d timeouts (%.1fs)",
         stopped and "stopped" or "finished", reason and (" (" .. reason .. ")") or "", seconds,
-        #scan.all, scan.batchIndex, scan.quickFound, scan.quickEmpty, scan.batchTimeouts, scan.quickSeconds or 0,
+        #scan.all, scan.batchIndex, scan.quickFound, scan.quickEmpty, scan.keptMissing, scan.keptFull, scan.batchTimeouts,
+        scan.quickSeconds or 0,
         math.max((scan.index or 1) - 1, 0), #(scan.detail or {}), scan.found, scan.empty, scan.timeouts,
         scan.detailStarted and (GetTime() - scan.detailStarted) or 0)
     local secondsText = ns.Progress.FormatDuration(seconds)
@@ -357,8 +358,12 @@ function ns.FinishReagentScan(stopped, reason)
     else
         ns.db.ahReagentScanTime = time()
         ns.Progress.Finish(("Item scan done in %s"):format(secondsText))
-        ns.Print("Item scan done in %s: %d items checked, %d listed on the AH, %d detail-checked.",
+        ns.Print("Item scan done in %s: %d items checked, %d found by the quick search, %d detail-checked.",
             secondsText, #scan.all, scan.quickFound + (scan.quickUsed and 0 or scan.found), #(scan.detail or {}))
+        if scan.keptMissing > 0 then
+            ns.Print("%d items weren't in the quick search's results and kept their last price (the AH's quick search leaves items out).",
+                scan.keptMissing)
+        end
         if scan.batchTimeouts > 0 or scan.timeouts > 0 then
             ns.Print("|cffffb040Warning:|r %d batch(es) and %d item(s) got no answer from the AH; those kept their old prices. /vp log has details.",
                 scan.batchTimeouts, scan.timeouts)
@@ -489,28 +494,38 @@ end
 ---------------------------------------------------------------------------
 local SendBatch
 
+-- The quick pass's batch search (browse results) is not a full list on WoW Forever: on 2026-12-10 it left out 490 of
+-- 778 items a full scan had priced a minute earlier, and its cheapest price can lag behind (AuctionTides found it
+-- showing an old price). So an item missing from the results keeps the price it has (only the detail pass's
+-- per-item search, or the next full scan, can say it's gone), and a recent full scan's price beats the browse one.
+local FULL_FRESH = 15 * 60   -- a full scan younger than this beats the quick pass (the server's full-scan cooldown)
+
 local function FinishBatch(timedOut)
     local scan = reagentScan
     local batch = scan.batches[scan.batchIndex]
     local db = ns.db
-    local found, empty = 0, 0
+    local fullFresh = time() - (db.ahScanTime or 0) < FULL_FRESH
+    local found, empty, keptFull, keptMissing = 0, 0, 0, 0
     for _, itemID in ipairs(batch) do
         local r = scan.batchResults[itemID]
-        if r then
+        if r and fullFresh and db.ahMin[itemID] and not db.ahQuick[itemID] then
+            found, keptFull = found + 1, keptFull + 1
+        elseif r then
             found = found + 1
             db.ah[itemID], db.ahMin[itemID], db.ahSupply[itemID] = r.minPrice, r.minPrice, r.quantity
             db.ahListed[itemID] = r.quantity
             db.ahQuick[itemID] = true   -- cheapest price only until the detail pass refines it
         elseif not timedOut then
             empty = empty + 1
-            ClearAHPrice(itemID)
+            if db.ahMin[itemID] then keptMissing = keptMissing + 1 end
         end
     end
     scan.quickFound, scan.quickEmpty = scan.quickFound + found, scan.quickEmpty + empty
+    scan.keptFull, scan.keptMissing = scan.keptFull + keptFull, scan.keptMissing + keptMissing
     if timedOut then scan.batchTimeouts = scan.batchTimeouts + 1 end
-    log.info("Quick batch %d/%d: %d items, %d listed, %d not listed%s in %.2fs (%d result pages)", scan.batchIndex,
-        #scan.batches, #batch, found, empty, timedOut and ", TIMED OUT (unanswered items keep old prices)" or "",
-        GetTime() - scan.sentAt, scan.pages)
+    log.info("Quick batch %d/%d: %d items, %d in the results (%d kept the fresher full-scan price), %d not in the results (%d of them kept their price, the rest have none)%s in %.2fs (%d result pages)",
+        scan.batchIndex, #scan.batches, #batch, found, keptFull, empty, keptMissing,
+        timedOut and ", TIMED OUT (unanswered items keep old prices)" or "", GetTime() - scan.sentAt, scan.pages)
     scan.batchToken = nil
     local done = math.min(scan.batchIndex * BATCH_SIZE, #scan.all)
     ns.Progress.Update(done, #scan.all)
@@ -617,7 +632,7 @@ function ns.StartReagentScan(manual)
 
     reagentScan = {
         all = all, started = GetTime(), quickUsed = canBatch,
-        batches = {}, batchIndex = 0, quickFound = 0, quickEmpty = 0, batchTimeouts = 0,
+        batches = {}, batchIndex = 0, quickFound = 0, quickEmpty = 0, batchTimeouts = 0, keptFull = 0, keptMissing = 0,
         index = 0, found = 0, empty = 0, timeouts = 0,
     }
     log.info("Item scan started (%s): %d items (%d reagents, %d crafted outputs, %d vendor items), learnedOnly=%s, depth %d, quick pass %s",

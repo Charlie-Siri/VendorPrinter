@@ -5,11 +5,15 @@ local log = ns.Logger("Prices")
 local AH_THROTTLE = 15 * 60   -- Blizzard allows one full AH scan per 15 minutes
 local CHUNK = 2000            -- listings processed per frame, avoids freezing on big scans
 local SCAN_TIMEOUT = 90       -- seconds to wait for the server's full scan data
+-- A second, fixed-depth price kept next to the `ahDepth` one, for RaidRations (it reads the saved variables):
+-- the average of the cheapest 100 units, so a few cheap bait listings barely move it.
+local SHARE_DEPTH = 100
 
 -- Searched and nothing listed: drop every AH field rather than trust stale ones.
 local function ClearAHPrice(itemID)
     local db = ns.db
     db.ah[itemID], db.ahMin[itemID], db.ahSupply[itemID], db.ahQuick[itemID], db.ahListed[itemID] = nil, nil, nil, nil, nil
+    db.ah100[itemID], db.ah100Units[itemID] = nil, nil
 end
 
 local function ItemLabel(itemID)
@@ -169,15 +173,18 @@ local function ProcessReplicate()
 
     local function finish()
         local depth = math.max(ns.db.settings.ahDepth or 20, 1)
-        local prices, mins, supply, listed = {}, {}, {}, {}
+        local prices, mins, supply, listed, share, shareUnits = {}, {}, {}, {}, {}, {}
         for itemID, listings in pairs(listingsByItem) do
             prices[itemID], mins[itemID], supply[itemID] = DepthPrice(listings, depth)
+            local sharePrice, _, shareTaken = DepthPrice(listings, SHARE_DEPTH)
+            share[itemID], shareUnits[itemID] = sharePrice, shareTaken
             local units = 0
             for _, listing in ipairs(listings) do units = units + listing[2] end
             listed[itemID] = units
         end
         local oldCount = ns.CountKeys(ns.db.ah)
         ns.db.ah, ns.db.ahMin, ns.db.ahSupply, ns.db.ahListed = prices, mins, supply, listed
+        ns.db.ah100, ns.db.ah100Units = share, shareUnits
         ns.db.ahQuick = {}   -- full scan prices are real depth prices
         ns.db.ahScanTime = time()
         scanPending = false
@@ -389,6 +396,8 @@ local function ApplyListings(itemID, listings, kind)
             kind, elapsed, old and (" (dropped old price %.2fc)"):format(old) or "")
     else
         db.ah[itemID], db.ahMin[itemID], db.ahSupply[itemID] = DepthPrice(listings, Depth())
+        local sharePrice, _, shareTaken = DepthPrice(listings, SHARE_DEPTH)
+        db.ah100[itemID], db.ah100Units[itemID] = sharePrice, shareTaken
         db.ahQuick[itemID] = nil
         local units = 0
         for _, listing in ipairs(listings) do units = units + listing[2] end

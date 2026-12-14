@@ -82,6 +82,7 @@ Long actions (both scans) show a movable on-screen bar (`Progress.lua`) with pha
 - Vendor price: lowest seen per unit. Items with limited stock are flagged.
 - Reagent cost uses only vendors with unlimited stock (`vendorUnlimited`). A reagent sold only in limited amounts (Earthroot, basic fish...) is priced from the AH, or shows "missing prices" without one. Tooltips and flips still show the limited vendor price, marked "limited stock".
 - AH price: average unit price of the cheapest `depth` units (default 20), so one cheap listing doesn't fake a margin. Fewer units listed than `depth` is flagged ("only N on AH").
+- 100-unit price (0.5.0): every full scan and per-item search also saves the average unit price of the cheapest 100 units of each item (`ah100`, with `ah100Units` = units in it, fewer when fewer are listed). Vendor Printer itself doesn't use it: it's for RaidRations' Profit tab, which reads the saved variables. It's fixed at 100, independent of `/vp depth`.
 - Revenue: vendor sell price x average output quantity.
 - Recipes with any unpriced reagent show "missing prices" (hide with the checkbox).
 

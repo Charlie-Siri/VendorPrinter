@@ -15,6 +15,8 @@ local DB_DEFAULTS = {
     ahSupply = {},      -- [itemID] = units counted into the depth price (< ahDepth means thin supply)
     ahQuick = {},       -- [itemID] = true while the AH price is only the cheapest listing (quick pass)
     ahListed = {},      -- [itemID] = total units listed on the AH (competition when selling)
+    ah100 = {},         -- [itemID] = avg unit price of the cheapest 100 units (fixed depth, read by RaidRations)
+    ah100Units = {},    -- [itemID] = units in that average (< 100 when fewer are listed)
     ahScanTime = nil,   -- time() when the last full AH scan finished
     ahReagentScanTime = nil, -- time() when the last reagent-only scan finished
     ahScanStarted = 0,  -- time() when the last AH scan was requested (15 min server throttle)
@@ -395,6 +397,8 @@ SlashCmdList.VENDORPRINTER = function(input)
         wipe(ns.db.ahMin)
         wipe(ns.db.ahSupply)
         wipe(ns.db.ahQuick)
+        wipe(ns.db.ah100)
+        wipe(ns.db.ah100Units)
         ns.db.ahScanTime = nil
         ns.db.ahReagentScanTime = nil
         ns.Print("Vendor and AH prices cleared.")

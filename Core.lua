@@ -217,6 +217,7 @@ ns.On("ADDON_LOADED", function(_, loaded)
         log.info("Data upgraded to v2: %d vendor prices kept as unlimited stock", copied)
     end
     ns.char = VendorPrinterCharDB
+    ns.FoldDuplicateProfessions()
 
     local version, build, _, interface = GetBuildInfo()
     local recipes = 0

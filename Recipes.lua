@@ -89,6 +89,59 @@ local function DescribeReagents(recipe)
     return table.concat(parts, ", ")
 end
 
+-- The game translates profession names ("Alchemy" in English, "Alquimia" in Spanish), so after a
+-- language change the same profession got stored twice and every recipe showed up twice. Its skill
+-- line ID doesn't change: fold every entry with that ID into one, stored under `name` (default: the
+-- most recently scanned entry's name). Where both have a recipe, the most recent scan wins.
+-- Entries saved before skillLineID was recorded match when they share a recipe ID with `recipeIDs`
+-- (the open window's list): recipe IDs don't change with the language either.
+local function SharesRecipe(prof, recipeIDs)
+    if prof.skillLineID ~= nil or not recipeIDs then return false end
+    for _, recipeID in ipairs(recipeIDs) do
+        if prof.recipes and prof.recipes[recipeID] then return true end
+    end
+    return false
+end
+
+local function FoldProfession(skillLineID, name, recipeIDs)
+    local entries = {}
+    for key, prof in pairs(ns.char.professions) do
+        if prof.skillLineID == skillLineID or key == name or SharesRecipe(prof, recipeIDs) then
+            entries[#entries + 1] = { key = key, prof = prof }
+        end
+    end
+    if #entries == 0 then return nil end
+    if #entries == 1 and (name == nil or entries[1].key == name) then return entries[1].prof end
+
+    table.sort(entries, function(a, b) return (a.prof.scanned or 0) < (b.prof.scanned or 0) end)
+    name = name or entries[#entries].key
+    local merged = { recipes = {}, skillLineID = skillLineID }
+    local keys = {}
+    for _, e in ipairs(entries) do
+        for recipeID, recipe in pairs(e.prof.recipes or {}) do merged.recipes[recipeID] = recipe end
+        merged.scanned = e.prof.scanned or merged.scanned
+        keys[#keys + 1] = e.key
+    end
+    for _, key in ipairs(keys) do ns.char.professions[key] = nil end
+    ns.char.professions[name] = merged
+    ns.recipesVersion = (ns.recipesVersion or 0) + 1
+    log.info("Profession %d stored as %s (was: %s; %d recipes), e.g. after a game language change",
+        skillLineID, name, table.concat(keys, ", "), ns.CountKeys(merged.recipes))
+    return merged
+end
+
+-- On load: fold professions stored twice under different languages' names.
+function ns.FoldDuplicateProfessions()
+    local seen = {}
+    for _, prof in pairs(ns.char.professions) do
+        local id = prof.skillLineID
+        if id then seen[id] = (seen[id] or 0) + 1 end
+    end
+    for id, count in pairs(seen) do
+        if count > 1 then FoldProfession(id) end
+    end
+end
+
 function ns.ScanRecipes()
     local ok, reason = CanScan()
     if not ok then
@@ -109,7 +162,9 @@ function ns.ScanRecipes()
     end
 
     -- Merge rather than replace: the window may only expose part of the list (filters, expansion tiers).
-    local prof = ns.char.professions[profName]
+    -- Same profession under another language's name: it's renamed to the current one here.
+    local prof = (profInfo.professionID and FoldProfession(profInfo.professionID, profName, ids))
+        or ns.char.professions[profName]
     if not prof then
         prof = { recipes = {} }
         ns.char.professions[profName] = prof

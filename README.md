@@ -20,7 +20,7 @@ Modules toggle with `/vp module ah|flips [on|off]`; off removes the tab, the ext
 
 ## Use
 
-1. Open each profession window once (records learned and unlearned recipes).
+1. Open each profession window once (records learned and unlearned recipes). Professions are recognised by their skill line ID, not their name, which the game translates: after changing the game language, a profession stored under its old name ("Alquimia") is folded into one entry on load, and renamed with its recipes updated to the current language the next time you open its window. Before 0.4.2 a language change listed every recipe twice.
 2. Visit merchants: their prices are recorded automatically.
 3. Open the Auction House: prices update automatically (see "AH scanning" below).
 4. `/vp` opens the list, sorted by profit per craft. Click a column header to sort by it: ascending, descending, then back to the default (kept per tab). Hover for reagent breakdown and how to learn. Click a recipe row to open its profession window on that recipe (`C_TradeSkillUI.OpenRecipe`, which needs the click as a hardware event; not in combat) and get a shopping list in chat.

@@ -28,7 +28,7 @@ Modules toggle with `/vp module ah|flips [on|off]`; off removes the tab, the ext
 
 Both windows (`/vp` and `/vp report`) resize by dragging the grip in their bottom-right corner; the size is saved. The main window's name column takes the extra width (minimum 640x300); the earnings window grows from its normal size and shows more recent transactions when taller.
 
-Commands: `/vp`, `/vp report`, `/vp scan`, `/vp reagents`, `/vp onopen ask|auto|off`, `/vp depth <n>`, `/vp progress <milestones|all|off>`, `/vp tooltip`, `/vp module ah|flips [on|off]`, `/vp merchant [on|off]`, `/vp sound`, `/vp flipmin <silver> [percent]`, `/vp ahpanel`, `/vp log ...`, `/vp debug`, `/vp reset`, `/vp forget`, `/vp help`.
+Commands: `/vp`, `/vp report`, `/vp scan`, `/vp reagents`, `/vp onopen ask|auto|off`, `/vp depth <n>`, `/vp progress <milestones|all|off>`, `/vp tooltip`, `/vp module ah|flips [on|off]`, `/vp merchant [on|off]`, `/vp sound`, `/vp flipmin <silver> [percent]`, `/vp ahpanel`, `/vp reloadask`, `/vp foods <ids>`, `/vp log ...`, `/vp debug`, `/vp reset`, `/vp forget`, `/vp help`.
 
 ## AH scanning
 
@@ -43,6 +43,10 @@ Reagent scan passes:
 Without `SearchForItemKeys` the scan falls back to detail-checking every reagent.
 
 Opening the AH scans nothing until you say so. A small **Scan the Auction House?** window (`AHScanAsk.lua`, shared with AuctionTides and WaylaidWise: one window for all of them) offers **Full scan (every addon)** if it's off cooldown (one request that every one of these addons reads, whoever asked for it), **VendorPrinter: Scan items** if the newest prices are older than 10 minutes, and **Not now**. The window's "AH open:" button or `/vp onopen ask|auto|off` changes this: `auto` scans right away as before (full scan if off cooldown, else the item scan), `off` never asks. A reagent scan stops when the AH closes or a full scan starts; clicking its button again stops it. A reagent whose per-item (detail) search finds zero listings has its old AH price removed; unanswered items keep their old price and a warning is printed. The quick pass never removes a price: WoW Forever's batch search leaves out many listed items (on 2026-12-10 it missed 490 of 778 that a full scan had priced a minute earlier, and crafts showed "no AH price"), so an item missing from its results keeps its last price, and a full scan from the last 15 minutes beats the quick pass's price (the browse price can lag behind). The next full scan replaces every price anyway. Note: reagent searches can show up in Blizzard's AH browse pane while running.
+
+When a full scan or item scan finishes, a **Reload now?** popup offers a `/reload` (0.6.0): WoW writes the new prices to disk only on reload or logout, and RaidRations reads them from there. **Later** closes it. It doesn't show after a stopped scan, while another scan is still running (the last one to finish asks), or in combat. `/vp reloadask` turns it off and on (`settings.reloadAfterScan`).
+
+`/vp foods <spell IDs>` (0.7.0) records, for RaidRations, the "Use:" text of every food your Cooking recipes make and the description of each Well Fed buff you list (`VendorPrinterDB.foods`). In raid logs every food buff is called "Well Fed" and only its spell ID tells them apart, so RaidRations pairs buffs with foods by the stats in those texts. RaidRations' Profit tab (Cooking) shows the command to paste, with the IDs seen in raids. Then reload (the same popup offers it).
 
 ## Earnings report (`Ledger.lua`, `Report.lua`)
 

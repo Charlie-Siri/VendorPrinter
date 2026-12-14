@@ -35,6 +35,7 @@ local DB_DEFAULTS = {
         flipMinProfit = 100,  -- copper per unit a flip must make to trigger the merchant alert
         flipMinROI = 0.10,    -- and profit / vendor price at least this
         ahPanel = true,       -- scan buttons docked to the AH window
+        reloadAfterScan = true, -- offer a /reload when a scan finishes, so the prices reach disk (RaidRations)
         sorts = {},           -- [tab] = { key, dir }: column sort per table
         window = {},          -- { w, h }: main window size after resizing
         reportWindow = {},    -- { w, h }: earnings window size after resizing
@@ -367,6 +368,12 @@ SlashCmdList.VENDORPRINTER = function(input)
         ns.db.settings.ahPanel = not ns.db.settings.ahPanel
         ns.SetAHPanelShown(ns.db.settings.ahPanel)
         ns.Print("AH scan panel: %s.", ns.db.settings.ahPanel and "on" or "off")
+    elseif cmd:match("^foods") then
+        ns.RecordFoods(cmd:match("^foods%s*(.*)$"))
+    elseif cmd == "reloadask" then
+        ns.db.settings.reloadAfterScan = not ns.db.settings.reloadAfterScan
+        log.info("reloadAfterScan set to %s", tostring(ns.db.settings.reloadAfterScan))
+        ns.Print("Offer a reload after each scan: %s.", ns.db.settings.reloadAfterScan and "on" or "off")
     elseif cmd == "tooltip" then
         ns.db.settings.tooltip = not ns.db.settings.tooltip
         ns.Print("Item tooltip prices: %s.", ns.db.settings.tooltip and "on" or "off")
@@ -421,6 +428,8 @@ SlashCmdList.VENDORPRINTER = function(input)
         print("  /vp merchant [on|off] - vendor flip alerts (highlight, panel, chat); /vp sound - its sound")
         print("  /vp flipmin <silver> [percent] - minimum flip profit/return for alerts (default 1s, 10%)")
         print("  /vp ahpanel - toggle the scan panel next to the AH window")
+        print("  /vp foods <ids> - record what your Cooking foods and these Well Fed buffs do (RaidRations shows the command)")
+        print("  /vp reloadask - toggle the \"Reload now?\" prompt after scans (saves prices to disk for RaidRations)")
         print("  /vp debug - show client version and which APIs this addon can use")
         print("  /vp reset - clear all recorded prices")
         print("  /vp forget - clear this character's recipe data")

@@ -195,6 +195,7 @@ local function ProcessReplicate()
         ns.Progress.Finish(("Full scan done in %s: %d items priced"):format(ns.Progress.FormatDuration(seconds), itemCount))
         ns.Print("Full AH scan done in %ds: %d listings, %d items priced.", seconds, total, itemCount)
         ns.Refresh()
+        ns.OfferReload("Full AH scan")
     end
 
     local function step()
@@ -259,6 +260,39 @@ ns.On("REPLICATE_ITEM_LIST_UPDATE", function()
 end)
 
 function ns.IsAHScanning() return scanPending ~= false end
+
+---------------------------------------------------------------------------
+-- Reload prompt after a scan
+---------------------------------------------------------------------------
+-- WoW writes SavedVariables to disk only on /reload or logout, so a scan's prices reach RaidRations (which reads
+-- this addon's file) only then. Offer the reload when a scan finishes; if another scan is still running, the last
+-- one to finish asks.
+function ns.OfferReload(scanName)
+    if not ns.db.settings.reloadAfterScan then return end
+    if ns.IsAHScanning() or ns.IsReagentScanning() then
+        log.debug("Reload prompt skipped after %s: another scan is still running", scanName)
+        return
+    end
+    if InCombatLockdown and InCombatLockdown() then
+        log.debug("Reload prompt skipped after %s: in combat", scanName)
+        return
+    end
+    StaticPopupDialogs.VENDORPRINTER_RELOAD_AFTER_SCAN = StaticPopupDialogs.VENDORPRINTER_RELOAD_AFTER_SCAN or {
+        text = "Vendor Printer: %s done.\n\nWoW saves addon data to disk only when you reload or log out, "
+            .. "so RaidRations can't see it yet.\n\nReload now?",
+        button1 = "Reload", button2 = "Later",
+        OnAccept = function()
+            log.info("Reload prompt: reloading")
+            ReloadUI()
+        end,
+        OnCancel = function(_, _, reason)
+            log.info("Reload prompt: later (%s)", tostring(reason or "clicked"))
+        end,
+        hideOnEscape = true, timeout = 0, whileDead = true, preferredIndex = 3,
+    }
+    log.info("Reload prompt shown after %s", scanName)
+    StaticPopup_Show("VENDORPRINTER_RELOAD_AFTER_SCAN", scanName)
+end
 
 ---------------------------------------------------------------------------
 -- Reagent scan, two passes:
@@ -377,6 +411,7 @@ function ns.FinishReagentScan(stopped, reason)
         end
     end
     ns.Refresh()
+    if not stopped then ns.OfferReload("Item scan") end
 end
 
 ---------------------------------------------------------------------------

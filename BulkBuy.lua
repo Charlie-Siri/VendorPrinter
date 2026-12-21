@@ -7,6 +7,8 @@ local log = ns.Logger("BulkBuy")
 local TICK = 0.3          -- seconds between checks while buying
 local ARRIVE_TIMEOUT = 3  -- seconds to wait for a purchase to show up in the bags
 
+local GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount   -- WoW Forever has no global GetItemCount
+
 local dialog, job
 local hooked = {}
 

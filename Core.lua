@@ -77,6 +77,7 @@ local QUIET_EVENTS = {
     ITEM_SEARCH_RESULTS_UPDATED = true,
     AUCTION_HOUSE_BROWSE_RESULTS_UPDATED = true,
     AUCTION_HOUSE_BROWSE_RESULTS_ADDED = true,
+    REPLICATE_ITEM_LIST_UPDATE = true,   -- thousands per full scan: they pushed everything else out of the log
 }
 
 -- Register a handler. Unknown events (API differences between clients) are logged and skipped instead of erroring.

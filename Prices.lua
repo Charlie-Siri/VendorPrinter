@@ -228,21 +228,24 @@ end
 -- streams in and the event fires several times, so read it once it settles, and count it for the shared cooldown.
 local lastProcessed = -math.huge
 local settleToken
+local ignored = 0
+local function Ignore()
+    ignored = ignored + 1
+    if ignored > 1 then return end
+    ns.After(60, "ReplicateIgnored", function()
+        log.debug("REPLICATE_ITEM_LIST_UPDATE: ignored %d for a scan already being read", ignored)
+        ignored = 0
+    end)
+end
 ns.On("REPLICATE_ITEM_LIST_UPDATE", function()
-    if scanPending == "processing" then
-        log.debug("REPLICATE_ITEM_LIST_UPDATE ignored: already processing")
-        return
-    end
+    if scanPending == "processing" then return Ignore() end
     if scanPending == true then
         scanPending = "processing"
         lastProcessed = GetTime()
         ProcessReplicate()
         return
     end
-    if GetTime() - lastProcessed < 60 then
-        log.debug("REPLICATE_ITEM_LIST_UPDATE ignored: stragglers of a scan already read")
-        return
-    end
+    if GetTime() - lastProcessed < 60 then return Ignore() end
     if not ns.ahOpen then return end
     local token = {}
     settleToken = token

@@ -127,6 +127,7 @@ SavedVariables: `VendorPrinterDB` (account: prices, settings), `VendorPrinterCha
 - 2026-11-11: v0.1 written and tested outside the game with a mocked API (prices, scan, recipes, calc, shopping list, slash commands). Not yet run in game.
 - Unverified on Forever: interface `16001`, exact API names. First thing in game: `/vp debug`.
 - 2026-11-20: Profit % column, row click opens the recipe, Alt+click bulk buy. Tested in the addon sandbox (use cases `VendorPrinter/vendor-flips`, `ah-sale`, `bulk-buy`, and the sandbox's bulk-buy test); not yet in game. To check in game: the profession window opens on the right recipe (if `OpenRecipe` is blocked, the fallback opens the profession via its skill line), and the game's own Alt+click on merchant items doesn't also fire.
+- 2026-12-21 (0.7.1): bulk buy fixed. Every click on Buy failed because WoW Forever has no global `GetItemCount` (only `C_Item.GetItemCount`); the sandbox still had it, so the tests passed. A full scan's thousands of `REPLICATE_ITEM_LIST_UPDATE` events no longer fill the log and push everything else out. Tested in the addon sandbox, which no longer has that global (new use case `VendorPrinter/bulk-vials`: 400 Crystal Vials, sold in lots of 5). To check in game: Alt+click a vial and buy 400 (20 free bag slots).
 
 ## Ideas (not built)
 

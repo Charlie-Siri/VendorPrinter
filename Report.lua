@@ -1,6 +1,7 @@
 -- Report: earnings window (/vp report, or Earnings in the main window). Numbers come from Ledger.lua.
 local _, ns = ...
 local log = ns.Logger("Report")
+local L = ns.L
 
 local WIDTH, HEIGHT = 560, 530
 local ROW_H = 16
@@ -21,26 +22,26 @@ end
 
 local function Ago(t)
     local s = time() - t
-    if s < 60 then return "now" end
-    if s < 3600 then return math.floor(s / 60) .. "m" end
-    if s < 86400 then return math.floor(s / 3600) .. "h" end
-    return math.floor(s / 86400) .. "d"
+    if s < 60 then return L["now"] end
+    if s < 3600 then return ("%dm"):format(math.floor(s / 60)) end
+    if s < 86400 then return ("%dh"):format(math.floor(s / 3600)) end
+    return ("%dd"):format(math.floor(s / 86400))
 end
 
-local CHANNEL = { vendor = "vendor", ah = "AH" }
+local CHANNEL = { vendor = L["vendor"], ah = L["AH"] }
 
 local function TxText(tx)
     local item = ns.GetItemLink(tx.i)
     local qty = tx.q == math.floor(tx.q) and tostring(tx.q) or ("%.1f"):format(tx.q)
     if tx.k == "buy" then
-        return ("Bought %sx %s for %s (%s)"):format(qty, item, ns.Money(tx.m), CHANNEL[tx.s] or tx.s)
+        return (L["Bought %sx %s for %s (%s)"]):format(qty, item, ns.Money(tx.m), CHANNEL[tx.s] or tx.s)
     elseif tx.k == "craft" then
-        return ("Crafted %sx %s, reagents %s%s"):format(qty, item, ns.Money(tx.m), tx.e and GREY .. " (est.)|r" or "")
+        return (L["Crafted %sx %s, reagents %s"]):format(qty, item, ns.Money(tx.m)) .. (tx.e and GREY .. L[" (est.)|r"] or "")
     elseif tx.u then
-        return GREY .. ("Sold %sx %s for %s (%s), not tracked"):format(qty, item, ns.Money(tx.m), CHANNEL[tx.s] or tx.s) .. "|r"
+        return GREY .. (L["Sold %sx %s for %s (%s), not tracked"]):format(qty, item, ns.Money(tx.m), CHANNEL[tx.s] or tx.s) .. "|r"
     end
-    return ("Sold %sx %s for %s (%s): %s%s"):format(qty, item, ns.Money(tx.m), CHANNEL[tx.s] or tx.s, Signed(tx.p),
-        tx.e and GREY .. " (est.)|r" or "")
+    return (L["Sold %sx %s for %s (%s): %s"]):format(qty, item, ns.Money(tx.m), CHANNEL[tx.s] or tx.s, Signed(tx.p))
+        .. (tx.e and GREY .. L[" (est.)|r"] or "")
 end
 
 ---------------------------------------------------------------------------
@@ -92,10 +93,10 @@ local function CreateWindow()
 
     local title = Text(frame, "GameFontHighlight", "CENTER")
     title:SetPoint("TOP", frame, "TOP", 0, -6)
-    title:SetText("Vendor Printer: Earnings")
+    title:SetText(L["Vendor Printer: Earnings"])
 
     -- Profit per period
-    local labels = { { "Today", 1 }, { "Last 7 days", 7 }, { "Last 30 days", 30 }, { "All time", nil } }
+    local labels = { { L["Today"], 1 }, { L["Last 7 days"], 7 }, { L["Last 30 days"], 30 }, { L["All time"], nil } }
     for i, p in ipairs(labels) do
         local x = 16 + (i - 1) * 132
         local box = { days = p[2] }
@@ -110,10 +111,10 @@ local function CreateWindow()
     end
 
     -- By activity
-    Heading("By activity", -104)
+    Heading(L["By activity"], -104)
     local header = TableRow(-124, true)
-    header.label:SetText("Activity")
-    for i, label in ipairs({ "Sales", "Revenue", "Cost", "Profit" }) do header.cells[i]:SetText(label) end
+    header.label:SetText(L["Activity"])
+    for i, label in ipairs({ L["Sales"], L["Revenue"], L["Cost"], L["Profit"] }) do header.cells[i]:SetText(label) end
     for i, activity in ipairs(ns.ACTIVITIES) do
         local row = TableRow(-124 - i * ROW_H)
         row.label:SetText(activity.label)
@@ -122,7 +123,7 @@ local function CreateWindow()
     end
 
     -- Best items
-    Heading("Best items", -228)
+    Heading(L["Best items"], -228)
     for i = 1, BEST_ROWS do
         local row = CreateFrame("Button", nil, frame)
         row:SetHeight(ROW_H)
@@ -149,7 +150,7 @@ local function CreateWindow()
     end
 
     -- Recent transactions
-    Heading("Recent", -352)
+    Heading(L["Recent"], -352)
     for i = 1, RECENT_ROWS do
         local row = {}
         row.ago = Text(frame, "GameFontDisableSmall", "RIGHT")
@@ -170,11 +171,11 @@ local function CreateWindow()
     footer:SetPoint("RIGHT", reset, "LEFT", -8, 0)
     -- The summary tables have a fixed layout, so the window only grows: extra height shows more recent rows.
     ns.MakeResizable(frame, ns.db.settings.reportWindow, WIDTH, HEIGHT, function() ns.RefreshReport() end)
-    reset:SetText("Reset")
+    reset:SetText(L["Reset"])
     reset:SetScript("OnClick", function()
         StaticPopupDialogs.VENDORPRINTER_RESET_LEDGER = StaticPopupDialogs.VENDORPRINTER_RESET_LEDGER or {
-            text = "Clear Vendor Printer's earnings history and tracked stock for this character?",
-            button1 = YES or "Yes", button2 = NO or "No",
+            text = L["Clear Vendor Printer's earnings history and tracked stock for this character?"],
+            button1 = YES or L["Yes"], button2 = NO or L["No"],
             OnAccept = function() ns.ResetLedger() end,
             hideOnEscape = true, timeout = 0, whileDead = true,
         }
@@ -191,17 +192,17 @@ end
 ---------------------------------------------------------------------------
 function ns.UpdateReport()
     if not (frame and frame:IsShown()) then return end
-    local L = ns.GetLedger()
-    if not L then return end
+    local book = ns.GetLedger()
+    if not book then return end
 
     for _, box in ipairs(periods) do
         local p = ns.LedgerPeriod(box.days)
         box.value:SetText(Signed(p.profit))
-        box.sub:SetText(("%d sale%s · %s revenue"):format(p.sales, p.sales == 1 and "" or "s", ns.Money(p.revenue)))
+        box.sub:SetText((p.sales == 1 and L["%d sale · %s revenue"] or L["%d sales · %s revenue"]):format(p.sales, ns.Money(p.revenue)))
     end
 
     for _, row in ipairs(activityRows) do
-        local a = L.activities[row.key]
+        local a = book.activities[row.key]
         row.cells[1]:SetText(a and tostring(a.sales) or GREY .. "0|r")
         row.cells[2]:SetText(a and ns.Money(a.revenue) or "")
         row.cells[3]:SetText(a and ns.Money(a.cost) or "")
@@ -209,14 +210,14 @@ function ns.UpdateReport()
     end
 
     local best = {}
-    for itemID, e in pairs(L.items) do best[#best + 1] = { itemID = itemID, profit = e.profit or 0, units = e.units or 0 } end
+    for itemID, e in pairs(book.items) do best[#best + 1] = { itemID = itemID, profit = e.profit or 0, units = e.units or 0 } end
     table.sort(best, function(a, b) return a.profit > b.profit end)
     for i, row in ipairs(bestRows) do
         local b = best[i]
         if b then
             row.itemID = b.itemID
             row.name:SetText(ns.GetItemLink(b.itemID))
-            row.units:SetText(("%d sold"):format(b.units))
+            row.units:SetText((L["%d sold"]):format(b.units))
             row.profit:SetText(Signed(b.profit))
             row:Show()
         else
@@ -225,7 +226,7 @@ function ns.UpdateReport()
         end
     end
     if #best == 0 then
-        bestRows[1].name:SetText(GREY .. "Nothing sold yet. Buy reagents, craft, then sell to a vendor or on the AH.|r")
+        bestRows[1].name:SetText(GREY .. L["Nothing sold yet. Buy reagents, craft, then sell to a vendor or on the AH.|r"])
         bestRows[1].units:SetText("")
         bestRows[1].profit:SetText("")
         bestRows[1]:Show()
@@ -233,7 +234,7 @@ function ns.UpdateReport()
 
     local fits = math.floor((frame:GetHeight() + RECENT_TOP - BOTTOM_SPACE) / ROW_H)
     for i, row in ipairs(recentRows) do
-        local tx = i <= fits and L.tx[#L.tx - i + 1]
+        local tx = i <= fits and book.tx[#book.tx - i + 1]
         if tx then
             row.ago:SetText(Ago(tx.t))
             row.text:SetText(TxText(tx))
@@ -244,10 +245,10 @@ function ns.UpdateReport()
     end
 
     local units, stockCost = ns.LedgerStock()
-    local totals = L.totals
+    local totals = book.totals
     local estimated = (totals.cost or 0) > 0 and math.floor((totals.estimatedCost or 0) / totals.cost * 100 + 0.5) or 0
-    footer:SetText(("Unsold stock: %d units, %s at cost  ·  %d%% of costs estimated  ·  since %s"):format(
-        math.floor(units + 0.5), ns.Money(stockCost), estimated, date("%Y-%m-%d", L.started)))
+    footer:SetText((L["Unsold stock: %d units, %s at cost  ·  %d%% of costs estimated  ·  since %s"]):format(
+        math.floor(units + 0.5), ns.Money(stockCost), estimated, date("%Y-%m-%d", book.started)))
 end
 
 function ns.RefreshReport()

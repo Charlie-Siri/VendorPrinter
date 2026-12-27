@@ -2,6 +2,7 @@
 -- green glow + profit on the merchant item buttons, a side panel listing the flips, one chat line and a sound.
 local _, ns = ...
 local log = ns.Logger("Merchant")
+local L = ns.L
 
 local MAX_PANEL_ROWS = 8
 local STALE_AFTER = 24 * 60 * 60   -- warn when AH prices are older than a day
@@ -121,7 +122,7 @@ local function CreatePanel()
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetItemByID(self.flip.itemID)
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Click for details in chat", 0.5, 0.8, 1)
+            GameTooltip:AddLine(L["Click for details in chat"], 0.5, 0.8, 1)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -142,14 +143,14 @@ local function UpdatePanel()
     end
     if not panel then CreatePanel() end
 
-    panel.title:SetText(("Vendor Printer: %d AH flip%s here!"):format(#flipList, #flipList == 1 and "" or "s"))
+    panel.title:SetText((#flipList == 1 and L["Vendor Printer: %d AH flip here!"] or L["Vendor Printer: %d AH flips here!"]):format(#flipList))
     local newest = NewestAHScan()
     local age = newest and (time() - newest) or nil
-    local ageText = age and (SecondsToTime and SecondsToTime(age, true) or (math.floor(age / 60) .. " min")) or "?"
+    local ageText = age and (SecondsToTime and SecondsToTime(age, true) or (L["%d min"]):format(math.floor(age / 60))) or "?"
     if age and age > STALE_AFTER then
-        panel.sub:SetText("|cffff8040AH prices are " .. ageText .. " old: rescan to confirm|r")
+        panel.sub:SetText((L["|cffff8040AH prices are %s old: rescan to confirm|r"]):format(ageText))
     else
-        panel.sub:SetText("Profit each after the 5% AH cut  ·  AH prices " .. ageText .. " old")
+        panel.sub:SetText((L["Profit each after the 5%% AH cut  ·  AH prices %s old"]):format(ageText))
     end
 
     local GetIcon = C_Item and C_Item.GetItemIconByID
@@ -160,7 +161,7 @@ local function UpdatePanel()
             row.flip = flip
             row.icon:SetTexture(GetIcon and GetIcon(flip.itemID) or nil)
             local name = ns.GetItemLink(flip.itemID)
-            if flip.available and flip.available >= 0 then name = name .. (" |cffff8040(%d left)|r"):format(flip.available) end
+            if flip.available and flip.available >= 0 then name = name .. (L[" |cffff8040(%d left)|r"]):format(flip.available) end
             row.name:SetText(name)
             row.profit:SetText("|cff40ff40+" .. ns.Money(flip.profit) .. "|r")
             row:Show()
@@ -173,7 +174,7 @@ local function UpdatePanel()
     if #flipList > MAX_PANEL_ROWS then
         panel.more:ClearAllPoints()
         panel.more:SetPoint("TOPLEFT", 12, -44 - shown * 24 - 2)
-        panel.more:SetText(("+%d more in the Flips tab (/vp)"):format(#flipList - MAX_PANEL_ROWS))
+        panel.more:SetText((L["+%d more in the Flips tab (/vp)"]):format(#flipList - MAX_PANEL_ROWS))
         panel.more:Show()
         height = height + 16
     else
@@ -199,7 +200,7 @@ function ns.OnMerchantScanned(items, npc, zone)
         if not hintedNoData then
             hintedNoData = true
             log.info("Merchant %q: no AH prices loaded, flip check skipped", npc)
-            ns.Print("Tip: do a full AH scan once and vendors will highlight items worth selling on the AH.")
+            ns.Print(L["Tip: do a full AH scan once and vendors will highlight items worth selling on the AH."])
         end
         UpdateOverlays()
         UpdatePanel()
@@ -235,8 +236,9 @@ function ns.OnMerchantScanned(items, npc, zone)
     if #flipList > 0 and db.settings.merchantAlert and not alertedVisit then
         alertedVisit = true
         local best = flipList[1]
-        ns.Print("|cff40ff40%d item%s here sell on the AH for profit|r (best: %s +%s each). See the panel next to the vendor.",
-            #flipList, #flipList == 1 and "" or "s", ns.GetItemLink(best.itemID), ns.Money(best.profit))
+        ns.Print(#flipList == 1 and L["|cff40ff40%d item here sells on the AH for profit|r (%s +%s each). See the panel next to the vendor."]
+            or L["|cff40ff40%d items here sell on the AH for profit|r (best: %s +%s each). See the panel next to the vendor."],
+            #flipList, ns.GetItemLink(best.itemID), ns.Money(best.profit))
         if db.settings.merchantSound and PlaySound and SOUNDKIT and SOUNDKIT.LOOT_WINDOW_COIN_SOUND then
             PlaySound(SOUNDKIT.LOOT_WINDOW_COIN_SOUND)
         end

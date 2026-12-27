@@ -2,6 +2,7 @@
 -- plus vendor -> AH flips.
 local _, ns = ...
 local log = ns.Logger("Calc")
+local L = ns.L
 local lastSummary = {}
 
 ns.AH_CUT = 0.05   -- the AH keeps 5% of the sale price
@@ -43,9 +44,9 @@ function ns.Evaluate(recipe, mode)
         local itemID = bestID or slot.ids[1]
         local part = { itemID = itemID, qty = slot.qty, unit = best, source = source }
         if source == "AH" and (ns.db.ahSupply[itemID] or 0) < (ns.db.settings.ahDepth or 20) then
-            part.warning = ("only %d on AH"):format(ns.db.ahSupply[itemID] or 0)
+            part.warning = (L["only %d on AH"]):format(ns.db.ahSupply[itemID] or 0)
         elseif source == "AH" and ns.db.ahQuick[itemID] then
-            part.warning = "cheapest listing only"
+            part.warning = L["cheapest listing only"]
         end
         parts[#parts + 1] = part
         if best then

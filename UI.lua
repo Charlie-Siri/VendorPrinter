@@ -2,6 +2,7 @@
 --   vendor: craft -> sell to vendor   ah: craft -> sell on AH   flips: buy from vendor -> sell on AH
 local _, ns = ...
 local log = ns.Logger("UI")
+local L = ns.L
 
 local WIDTH, HEIGHT = 740, 480
 local ROW_H = 20
@@ -14,14 +15,14 @@ local ROW_W = WIDTH - 50
 local function FromRight(x) return x - ROW_W end
 
 local TABS = {
-    { key = "vendor", label = "Vendor", tip = "Craft, then sell to a vendor (the original Vendor Printer view)." },
-    { key = "ah", label = "AH sale", tip = "Craft, then sell on the AH at the cheapest listing price, minus the 5% AH cut.", module = "ah" },
-    { key = "flips", label = "Flips", tip = "Buy from a vendor, sell on the AH for more (after the 5% cut). Only vendors you've visited.", module = "flips" },
+    { key = "vendor", label = L["Vendor"], tip = L["Craft, then sell to a vendor (the original Vendor Printer view)."] },
+    { key = "ah", label = L["AH sale"], tip = L["Craft, then sell on the AH at the cheapest listing price, minus the 5% AH cut."], module = "ah" },
+    { key = "flips", label = L["Flips"], tip = L["Buy from a vendor, sell on the AH for more (after the 5% cut). Only vendors you've visited."], module = "flips" },
 }
 local HEADERS = {
-    vendor = { "Recipe", "Cost", "Sells for", "Profit", "Profit %" },
-    ah = { "Recipe", "Cost", "AH net", "Profit", "Profit %" },
-    flips = { "Item", "Vendor price", "AH net", "Profit each", "Profit %" },
+    vendor = { L["Recipe"], L["Cost"], L["Sells for"], L["Profit"], L["Profit %"] },
+    ah = { L["Recipe"], L["Cost"], L["AH net"], L["Profit"], L["Profit %"] },
+    flips = { L["Item"], L["Vendor price"], L["AH net"], L["Profit each"], L["Profit %"] },
 }
 
 local frame, scroll, content, statusText, scanButton, reagentButton, onOpenButton, emptyText
@@ -57,9 +58,9 @@ end
 
 local function ProfitText(data)
     if data.sell == nil then
-        return data.mode == "ah" and "|cff888888no AH price|r" or "|cff888888loading...|r"
+        return data.mode == "ah" and L["|cff888888no AH price|r"] or L["|cff888888loading...|r"]
     end
-    if data.profit == nil then return "|cff888888missing prices|r" end
+    if data.profit == nil then return L["|cff888888missing prices|r"] end
     if data.profit > 0 then return "|cff40ff40" .. ns.Money(data.profit) .. "|r" end
     return ns.Money(data.profit)
 end
@@ -78,24 +79,24 @@ local function WarningSuffix(warning)
 end
 
 local function SourceText(source)
-    if not source then return "a vendor" end
+    if not source then return L["a vendor"] end
     return source.npc .. ((source.zone and source.zone ~= "") and (" (" .. source.zone .. ")") or "")
 end
 
 ---------------------------------------------------------------------------
 -- Click actions (chat output)
 ---------------------------------------------------------------------------
-local SOURCE_LABELS = { Vendor = "Buy from a vendor", AH = "Buy on the Auction House" }
+local SOURCE_LABELS = { Vendor = L["Buy from a vendor"], AH = L["Buy on the Auction House"] }
 
 function ns.PrintShoppingList(data)
     local crafts = math.max(ns.db.settings.crafts or 1, 1)
     local list = ns.ShoppingList(data, crafts)
-    local valueLabel = data.mode == "ah" and "AH value (after cut)" or "Vendor value"
+    local valueLabel = data.mode == "ah" and L["AH value (after cut)"] or L["Vendor value"]
     log.info("Shopping list [%s]: %dx %q (recipe %d): %d vendor, %d AH, %d unpriced items, cost %.0fc, value %s, profit %s",
         data.mode, crafts, data.recipe.name or "?", data.recipeID or 0, #list.Vendor, #list.AH, #list.Missing, list.cost,
         tostring(list.revenue), tostring(list.profit))
-    ns.Print("Shopping list for %dx %s (sell %s):", crafts, data.recipe.name or "?",
-        data.mode == "ah" and "on the AH" or "to a vendor")
+    ns.Print(data.mode == "ah" and L["Shopping list for %dx %s (sell on the AH):"] or L["Shopping list for %dx %s (sell to a vendor):"],
+        crafts, data.recipe.name or "?")
     for _, source in ipairs({ "Vendor", "AH" }) do
         if #list[source] > 0 then
             print("  |cffffd100" .. SOURCE_LABELS[source] .. ":|r")
@@ -106,15 +107,15 @@ function ns.PrintShoppingList(data)
         end
     end
     if #list.Missing > 0 then
-        print("  |cffff5050No price yet:|r")
+        print(L["  |cffff5050No price yet:|r"])
         for _, entry in ipairs(list.Missing) do
             print(("    %dx %s"):format(entry.qty, ns.GetItemLink(entry.itemID)))
         end
     end
     local profit = list.profit and ((list.profit > 0 and "|cff40ff40" or "") .. ns.Money(list.profit) .. "|r") or "?"
-    print(("  Cost %s  |  %s %s  |  Profit %s"):format(ns.Money(list.cost), valueLabel, ns.Money(list.revenue), profit))
+    print((L["  Cost %s  |  %s %s  |  Profit %s"]):format(ns.Money(list.cost), valueLabel, ns.Money(list.revenue), profit))
     if data.mode == "ah" and data.listed then
-        print(("  |cff999999%d already listed on the AH: selling may take time.|r"):format(data.listed))
+        print((L["  |cff999999%d already listed on the AH: selling may take time.|r"]):format(data.listed))
     end
 end
 
@@ -122,12 +123,12 @@ function ns.PrintFlip(data)
     local qty = math.max(ns.db.settings.crafts or 1, 1)
     log.info("Flip details: item %d x%d buy %.0fc net %.0fc profit %.0fc listed %s source %s", data.itemID, qty,
         data.buy, data.net, data.profit, tostring(data.listed), SourceText(data.source))
-    ns.Print("Flip: %s", ns.GetItemLink(data.itemID))
-    print(("  Buy from %s for %s each%s"):format(SourceText(data.source), ns.Money(data.buy),
-        data.limited and " |cffff8040(limited stock)|r" or ""))
-    print(("  Sell on the AH at %s (cheapest listing%s), you get %s after the 5%% cut"):format(
-        ns.Money(ns.db.ahMin[data.itemID]), data.listed and (", %d listed"):format(data.listed) or "", ns.Money(data.net)))
-    print(("  Profit %s each, %s for %d  (%+.0f%%)"):format(ns.Money(data.profit), ns.Money(data.profit * qty), qty,
+    ns.Print(L["Flip: %s"], ns.GetItemLink(data.itemID))
+    print((L["  Buy from %s for %s each"]):format(SourceText(data.source), ns.Money(data.buy))
+        .. (data.limited and L[" |cffff8040(limited stock)|r"] or ""))
+    print((L["  Sell on the AH at %s (cheapest listing), you get %s after the 5%% cut"]):format(ns.Money(ns.db.ahMin[data.itemID]), ns.Money(data.net))
+        .. (data.listed and (" " .. (L["(%d listed)"]):format(data.listed)) or ""))
+    print((L["  Profit %s each, %s for %d  (%+.0f%%)"]):format(ns.Money(data.profit), ns.Money(data.profit * qty), qty,
         data.roi * 100))
 end
 
@@ -138,49 +139,49 @@ local function ShowRecipeTooltip(row, data)
     local recipe = data.recipe
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(recipe.name or "?", 1, 1, 1)
-    GameTooltip:AddLine(data.profession .. (recipe.learned and "" or "  |cffff8040(not learned)|r"), 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(data.profession .. (recipe.learned and "" or ("  |cffff8040" .. L["(not learned)"] .. "|r")), 0.7, 0.7, 0.7)
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Reagents per craft", 1, 0.82, 0)
+    GameTooltip:AddLine(L["Reagents per craft"], 1, 0.82, 0)
     for _, part in ipairs(data.parts) do
         local left = ("%dx %s"):format(part.qty, ns.GetItemLink(part.itemID))
         local right
         if part.unit then
-            right = ns.Money(part.unit * part.qty) .. " |cff999999(" .. part.source .. ")|r" .. WarningSuffix(part.warning)
+            right = ns.Money(part.unit * part.qty) .. " |cff999999(" .. L[part.source] .. ")|r" .. WarningSuffix(part.warning)
         else
-            right = "|cffff5050no price|r"
+            right = L["|cffff5050no price|r"]
         end
         GameTooltip:AddDoubleLine(left, right, 1, 1, 1, 1, 1, 1)
     end
     GameTooltip:AddLine(" ")
     local qtyText = (recipe.qmin == recipe.qmax) and tostring(recipe.qmin) or ("%d-%d"):format(recipe.qmin, recipe.qmax)
-    local eachLabel = data.mode == "ah" and " each on AH (after cut)" or " each"
-    GameTooltip:AddDoubleLine(("Output: %sx %s"):format(qtyText, ns.GetItemLink(recipe.output)),
-        ns.Money(data.sell) .. eachLabel, 1, 1, 1, 1, 1, 1)
+    local each = data.mode == "ah" and L["%s each on AH (after cut)"] or L["%s each"]
+    GameTooltip:AddDoubleLine((L["Output: %sx %s"]):format(qtyText, ns.GetItemLink(recipe.output)),
+        each:format(ns.Money(data.sell)), 1, 1, 1, 1, 1, 1)
     if data.mode == "ah" and data.listed then
-        GameTooltip:AddDoubleLine("Competition", ("%d listed on the AH"):format(data.listed), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L["Competition"], (L["%d listed on the AH"]):format(data.listed), 1, 0.82, 0, 1, 1, 1)
     end
-    GameTooltip:AddDoubleLine("Cost", ns.Money(data.complete and data.cost or nil), 1, 0.82, 0, 1, 1, 1)
-    GameTooltip:AddDoubleLine(data.mode == "ah" and "AH value" or "Vendor value", ns.Money(data.revenue), 1, 0.82, 0, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Profit per craft", ProfitText(data), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L["Cost"], ns.Money(data.complete and data.cost or nil), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine(data.mode == "ah" and L["AH value"] or L["Vendor value"], ns.Money(data.revenue), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L["Profit per craft"], ProfitText(data), 1, 0.82, 0, 1, 1, 1)
     if data.roi then
-        GameTooltip:AddDoubleLine("Profit % (of cost)", ("%+.0f%%"):format(data.roi * 100), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L["Profit % (of cost)"], ("%+.0f%%"):format(data.roi * 100), 1, 0.82, 0, 1, 1, 1)
     end
     if not recipe.learned and recipe.source then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("How to learn", 1, 0.82, 0)
+        GameTooltip:AddLine(L["How to learn"], 1, 0.82, 0)
         GameTooltip:AddLine(recipe.source, 1, 1, 1, true)
     end
     if not data.complete then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Visit a vendor that sells the missing reagents, or scan the AH.", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(L["Visit a vendor that sells the missing reagents, or scan the AH."], 0.6, 0.6, 0.6, true)
     end
     if data.mode == "ah" then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("AH sales aren't guaranteed: check how many are listed before crafting a lot.", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(L["AH sales aren't guaranteed: check how many are listed before crafting a lot."], 0.6, 0.6, 0.6, true)
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(("Click: open the recipe in your %s window and print a shopping list (%d crafts)"):format(
-        data.profession or "profession", ns.db.settings.crafts or 1), 0.5, 0.8, 1, true)
+    GameTooltip:AddLine((L["Click: open the recipe in your %s window and print a shopping list (%d crafts)"]):format(
+        data.profession or "?", ns.db.settings.crafts or 1), 0.5, 0.8, 1, true)
     GameTooltip:Show()
 end
 
@@ -189,7 +190,7 @@ local function ShowFlipTooltip(row, data)
     -- The item's own tooltip; Tooltip.lua appends the flip and price lines.
     GameTooltip:SetItemByID(data.itemID)
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Click to print where to buy and how much it makes", 0.5, 0.8, 1)
+    GameTooltip:AddLine(L["Click to print where to buy and how much it makes"], 0.5, 0.8, 1)
     GameTooltip:Show()
 end
 
@@ -263,16 +264,16 @@ end
 -- Updates
 ---------------------------------------------------------------------------
 local function AgoText(t)
-    if not t then return "never" end
+    if not t then return L["never"] end
     local seconds = time() - t
-    if seconds < 60 then return "just now" end
-    if SecondsToTime then return SecondsToTime(seconds, true) .. " ago" end
-    return math.floor(seconds / 60) .. " min ago"
+    if seconds < 60 then return L["just now"] end
+    if SecondsToTime then return (L["%s ago"]):format(SecondsToTime(seconds, true)) end
+    return (L["%d min ago"]):format(math.floor(seconds / 60))
 end
 
 -- Cheap: uses cached counts, safe to call every second.
 local function UpdateStatus()
-    statusText:SetText(("Vendor prices: %d   |   AH prices: %d (full scan %s, item scan %s)"):format(
+    statusText:SetText((L["Vendor prices: %d   |   AH prices: %d (full scan %s, item scan %s)"]):format(
         stats.vendor, stats.ah, AgoText(ns.db.ahScanTime), AgoText(ns.db.ahReagentScanTime)))
 
     local text, enabled = ns.FullScanButtonState()
@@ -281,7 +282,7 @@ local function UpdateStatus()
     text, enabled = ns.ItemScanButtonState()
     reagentButton:SetText(text)
     reagentButton:SetEnabled(enabled)
-    onOpenButton:SetText("AH open: " .. (({ ask = "Ask", auto = "Auto scan", off = "Off" })[ns.db.settings.scanOnOpen] or "?"))
+    onOpenButton:SetText(({ ask = L["AH open: Ask"], auto = L["AH open: Auto scan"], off = L["AH open: Off"] })[ns.db.settings.scanOnOpen] or "?")
 end
 
 local function UpdateTabs()
@@ -302,11 +303,11 @@ end
 local function RenderRecipeRow(row, data)
     local recipe = data.recipe
     local name = recipe.name or "?"
-    if data.mode == "ah" and data.listed then name = name .. (" |cff999999(%d listed)|r"):format(data.listed) end
+    if data.mode == "ah" and data.listed then name = name .. " |cff999999" .. (L["(%d listed)"]):format(data.listed) .. "|r" end
     if recipe.learned then
         row.name:SetText(name)
     else
-        row.name:SetText("|cff9d9d9d" .. (recipe.name or "?") .. " (not learned)|r")
+        row.name:SetText("|cff9d9d9d" .. (recipe.name or "?") .. L[" (not learned)|r"])
     end
     row.cost:SetText(ns.Money(data.complete and data.cost or nil))
     row.sell:SetText(ns.Money(data.revenue))
@@ -317,8 +318,8 @@ end
 local function RenderFlipRow(row, data)
     local name = data.name or ns.GetItemLink(data.itemID)
     local notes = {}
-    if data.listed then notes[#notes + 1] = data.listed .. " listed" end
-    if data.limited then notes[#notes + 1] = "|cffff8040limited|r" end
+    if data.listed then notes[#notes + 1] = (L["%d listed"]):format(data.listed) end
+    if data.limited then notes[#notes + 1] = L["|cffff8040limited|r"] end
     if #notes > 0 then name = name .. " |cff999999(" .. table.concat(notes, ", ") .. ")|r" end
     row.name:SetText(name)
     row.cost:SetText(ns.Money(data.buy))
@@ -329,12 +330,12 @@ end
 
 local function EmptyMessage(tab)
     if tab == "flips" then
-        if next(ns.db.vendor) == nil then return "Visit vendors to record what they sell, then scan the AH." end
-        return "No profitable flips with the prices you have. Scan the AH for fresher prices."
+        if next(ns.db.vendor) == nil then return L["Visit vendors to record what they sell, then scan the AH."] end
+        return L["No profitable flips with the prices you have. Scan the AH for fresher prices."]
     end
-    if next(ns.char.professions) == nil then return "Open your profession window to scan your recipes." end
-    if tab == "ah" and next(ns.db.ahMin) == nil then return "Scan the AH to price your crafted items." end
-    return "No recipes match the current filters."
+    if next(ns.char.professions) == nil then return L["Open your profession window to scan your recipes."] end
+    if tab == "ah" and next(ns.db.ahMin) == nil then return L["Scan the AH to price your crafted items."] end
+    return L["No recipes match the current filters."]
 end
 
 local function UpdateList()
@@ -455,20 +456,20 @@ local function CreateWindow()
     title:SetText("Vendor Printer")
 
     -- Row 1: filters + AH scans
-    CreateCheck("Learned only", 12, "learnedOnly")
-    CreateCheck("Show missing prices", 120, "showIncomplete")
+    CreateCheck(L["Learned only"], 12, "learnedOnly")
+    CreateCheck(L["Show missing prices"], 120, "showIncomplete")
     -- When the AH opens: ask / scan right away / nothing. Click to cycle.
     onOpenButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     onOpenButton:SetSize(120, 20)
     onOpenButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 272, -30)
     onOpenButton:SetScript("OnClick", function()
         local s = ns.db.settings
-        s.scanOnOpen = ({ ask = "auto", auto = "off", off = "ask" })[s.scanOnOpen] or "ask"
+        s.scanOnOpen = ({ ask = "auto", auto = L["off"], off = "ask" })[s.scanOnOpen] or "ask"
         log.info("Setting scanOnOpen = %s (button)", s.scanOnOpen)
         UpdateStatus()
     end)
-    SimpleTooltip(onOpenButton, "When the AH opens",
-        "Ask: a prompt offers a full scan or an item scan, or Not now (default).\nAuto: scan right away (full scan if off cooldown, else items if prices are over 10 minutes old).\nOff: never; use the scan buttons.\nClick to change.")
+    SimpleTooltip(onOpenButton, L["When the AH opens"],
+        L["Ask: a prompt offers a full scan or an item scan, or Not now (default).\nAuto: scan right away (full scan if off cooldown, else items if prices are over 10 minutes old).\nOff: never; use the scan buttons.\nClick to change."])
 
     scanButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     scanButton:SetSize(120, 22)
@@ -477,8 +478,8 @@ local function CreateWindow()
         log.info("Full scan button clicked")
         ns.StartAHScan(true)
     end)
-    SimpleTooltip(scanButton, "Full AH scan",
-        "Every listing in one request. Prices everything (reagents, crafted items, flips), but allowed once per 15 minutes.")
+    SimpleTooltip(scanButton, L["Full AH scan"],
+        L["Every listing in one request. Prices everything (reagents, crafted items, flips), but allowed once per 15 minutes."])
 
     reagentButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     reagentButton:SetSize(110, 22)
@@ -487,14 +488,14 @@ local function CreateWindow()
         log.info("Item scan button clicked (%s)", ns.IsReagentScanning() and "stop" or "start")
         ns.StartReagentScan(true)
     end)
-    SimpleTooltip(reagentButton, "Scan your items", function()
+    SimpleTooltip(reagentButton, L["Scan your items"], function()
         local list, counts = ns.ScanTargets()
-        return ("Checks %d items: %d reagents, %d crafted items, %d vendor items. No cooldown. Quick pass: cheapest prices in a few batch requests. Detail pass: exact prices only for reagents of recipes that can still profit. Click again to stop.")
+        return (L["Checks %d items: %d reagents, %d crafted items, %d vendor items. No cooldown. Quick pass: cheapest prices in a few batch requests. Detail pass: exact prices only for reagents of recipes that can still profit. Click again to stop."])
             :format(#list, counts.reagents, counts.outputs, counts.vendor)
     end)
 
     -- Row 2: search, crafts, view tabs
-    local search = CreateInput("Search", 18, 150)
+    local search = CreateInput(L["Search"], 18, 150)
     search:SetText(ns.db.settings.search or "")
     search:SetScript("OnTextChanged", function(self)
         ns.db.settings.search = self:GetText() or ""
@@ -502,7 +503,7 @@ local function CreateWindow()
         ns.Debounce("searchLog", 1.5, function() log.info("Search = %q", ns.db.settings.search) end)
     end)
 
-    local crafts = CreateInput("Qty", 245, 40)
+    local crafts = CreateInput(L["Qty"], 245, 40)
     crafts:SetNumeric(true)
     crafts:SetMaxLetters(4)
     crafts:SetText(tostring(ns.db.settings.crafts or 10))
@@ -513,7 +514,7 @@ local function CreateWindow()
             ns.Debounce("craftsLog", 1.5, function() log.info("Quantity = %d", ns.db.settings.crafts) end)
         end
     end)
-    SimpleTooltip(crafts, "Quantity", "Crafts used for shopping lists, or units for flip totals.")
+    SimpleTooltip(crafts, L["Quantity"], L["Crafts used for shopping lists, or units for flip totals."])
 
     local previous
     for i = #TABS, 1, -1 do
@@ -533,7 +534,7 @@ local function CreateWindow()
         end)
         SimpleTooltip(button, tab.label, function()
             if tab.module and not ns.db.settings.modules[tab.module] then
-                return tab.tip .. "\n\nTurned off. Enable with /vp module " .. tab.module .. " on"
+                return tab.tip .. "\n\n" .. (L["Turned off. Enable with /vp module %s on"]):format(tab.module)
             end
             return tab.tip
         end)
@@ -567,9 +568,9 @@ local function CreateWindow()
     earnings:SetSize(90, 20)
     earnings:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -24, 8)   -- clear of the resize grip
     ns.MakeResizable(frame, ns.db.settings.window, MIN_WIDTH, MIN_HEIGHT)
-    earnings:SetText("Earnings")
+    earnings:SetText(L["Earnings"])
     earnings:SetScript("OnClick", function() ns.ToggleReport() end)
-    SimpleTooltip(earnings, "Earnings", "Real profit from what you bought, crafted and sold (/vp report).")
+    SimpleTooltip(earnings, L["Earnings"], L["Real profit from what you bought, crafted and sold (/vp report)."])
 
     frame:SetScript("OnShow", UpdateList)
     -- Keep the scan button's cooldown and "scanned ... ago" ticking while open.

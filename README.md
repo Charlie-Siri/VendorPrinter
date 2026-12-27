@@ -134,3 +134,13 @@ SavedVariables: `VendorPrinterDB` (account: prices, settings), `VendorPrinterCha
 - Tooltip line on items showing their cheapest source
 - Account-wide view across alts' professions
 - Profit per hour / batch planning with your gold budget
+
+## Languages
+
+English, Spanish (Spain and Latin America) and Brazilian Portuguese, picked from the game's own language. Terms follow Blizzard's official translations. Slash commands stay the same in every language, and log lines are in English.
+
+To add or fix one, edit the files in `Locales/`: each line is the English text and its translation, and anything missing shows in English.
+
+## License
+
+MIT No Attribution (see [LICENSE](LICENSE)): use it, change it, share it, sell it. No credit needed.

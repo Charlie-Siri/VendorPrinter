@@ -1,5 +1,6 @@
 -- Core: namespace, saved variables, event dispatch, shared helpers, slash commands.
 local addonName, ns = ...
+local L = ns.L
 
 ns.name = addonName
 local log = ns.Logger("Core")
@@ -158,7 +159,7 @@ function ns.GetItemLink(itemID)
     local name, link = GetItemInfo(itemID)
     if not name then
         Request(itemID)
-        return "|cff888888item " .. itemID .. "|r"
+        return L["|cff888888item "] .. itemID .. "|r"
     end
     return link or name
 end
@@ -202,7 +203,7 @@ ns.On("ADDON_LOADED", function(_, loaded)
     -- 0.2.0: "Auto-scan AH" became scanOnOpen (ask by default). Auto-scan off stays off.
     local old = VendorPrinterDB.settings
     if old and old.scanOnOpen == nil then
-        if old.autoScanAH == false then old.scanOnOpen = "off" end
+        if old.autoScanAH == false then old.scanOnOpen = L["off"] end
         old.autoScanAH = nil
     end
     ApplyDefaults(VendorPrinterDB, DB_DEFAULTS)
@@ -282,7 +283,7 @@ end
 
 function ns.PrintDebug()
     local version, build, _, interface = GetBuildInfo()
-    ns.Print("Client %s (build %s), interface %s. TOC says %s.",
+    ns.Print(L["Client %s (build %s), interface %s. TOC says %s."],
         tostring(version), tostring(build), tostring(interface),
         tostring(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Interface") or "?"))
     local missing = {}
@@ -294,20 +295,22 @@ function ns.PrintDebug()
         if not found then missing[#missing + 1] = check end
     end
     if #missing == 0 then
-        ns.Print("All %d APIs used by the addon are present.", #API_CHECKS)
+        ns.Print(L["All %d APIs used by the addon are present."], #API_CHECKS)
     else
-        ns.Print("Missing APIs: %s", table.concat(missing, ", "))
+        ns.Print(L["Missing APIs: %s"], table.concat(missing, ", "))
     end
     local recipes = 0
     for _, prof in pairs(ns.char.professions) do recipes = recipes + ns.CountKeys(prof.recipes) end
-    ns.Print("Data: %d recipes, %d vendor prices, %d AH prices.", recipes, ns.CountKeys(ns.db.vendor), ns.CountKeys(ns.db.ah))
+    ns.Print(L["Data: %d recipes, %d vendor prices, %d AH prices."], recipes, ns.CountKeys(ns.db.vendor), ns.CountKeys(ns.db.ah))
     local lines, level = ns.LogStats()
-    ns.Print("Log: %d lines, level %s. /reload saves it to disk.", lines, level)
+    ns.Print(L["Log: %d lines, level %s. /reload saves it to disk."], lines, level)
 end
 
 ---------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------
+local PROGRESS_NAMES = { milestones = L["every 10%"], all = L["every item"], off = L["off"] }
+
 SLASH_VENDORPRINTER1 = "/vp"
 SLASH_VENDORPRINTER2 = "/vendorprinter"
 SlashCmdList.VENDORPRINTER = function(input)
@@ -328,7 +331,7 @@ SlashCmdList.VENDORPRINTER = function(input)
             log.info("scanOnOpen set to %s", mode)
             ns.Refresh()
         end
-        ns.Print("When the AH opens: %s. Change: /vp onopen ask|auto|off.", ns.ScanOnOpenText())
+        ns.Print(L["When the AH opens: %s. Change: /vp onopen ask|auto|off."], ns.ScanOnOpenText())
     elseif cmd == "report" or cmd == "earnings" then
         ns.ToggleReport()
     elseif cmd == "debug" then
@@ -340,22 +343,22 @@ SlashCmdList.VENDORPRINTER = function(input)
             if state == "on" then modules[name] = true
             elseif state == "off" then modules[name] = false
             else modules[name] = not modules[name] end
-            ns.Print("Module %s: %s.", name == "ah" and "craft -> AH" or "vendor -> AH flips", modules[name] and "on" or "off")
+            ns.Print(name == "ah" and L["Module craft -> AH: %s."] or L["Module vendor -> AH flips: %s."], modules[name] and L["on"] or L["off"])
             if not modules[ns.db.settings.tab] and ns.db.settings.tab ~= "vendor" then ns.db.settings.tab = "vendor" end
             ns.Refresh()
         else
-            ns.Print("Modules: ah (craft -> AH) %s, flips (vendor -> AH) %s. Toggle with /vp module ah|flips [on|off].",
-                modules.ah and "on" or "off", modules.flips and "on" or "off")
+            ns.Print(L["Modules: ah (craft -> AH) %s, flips (vendor -> AH) %s. Toggle with /vp module ah|flips [on|off]."],
+                modules.ah and L["on"] or L["off"], modules.flips and L["on"] or L["off"])
         end
     elseif cmd:match("^merchant") then
         local state = cmd:match("^merchant%s+(%a+)")
         local s = ns.db.settings
         if state == "on" then s.merchantAlert = true elseif state == "off" then s.merchantAlert = false
         else s.merchantAlert = not s.merchantAlert end
-        ns.Print("Vendor flip alerts: %s.", s.merchantAlert and "on" or "off")
+        ns.Print(L["Vendor flip alerts: %s."], s.merchantAlert and L["on"] or L["off"])
     elseif cmd == "sound" then
         ns.db.settings.merchantSound = not ns.db.settings.merchantSound
-        ns.Print("Vendor flip alert sound: %s.", ns.db.settings.merchantSound and "on" or "off")
+        ns.Print(L["Vendor flip alert sound: %s."], ns.db.settings.merchantSound and L["on"] or L["off"])
     elseif cmd:match("^flipmin") then
         local silver, roi = cmd:match("^flipmin%s+([%d%.]+)%s*(%d*)")
         local s = ns.db.settings
@@ -363,37 +366,37 @@ SlashCmdList.VENDORPRINTER = function(input)
             s.flipMinProfit = math.floor(tonumber(silver) * 100 + 0.5)
             if tonumber(roi) then s.flipMinROI = tonumber(roi) / 100 end
         end
-        ns.Print("Vendor flip alerts need at least %s profit each and %d%% return. Change: /vp flipmin <silver> [percent].",
+        ns.Print(L["Vendor flip alerts need at least %s profit each and %d%% return. Change: /vp flipmin <silver> [percent]."],
             ns.Money(s.flipMinProfit), math.floor(s.flipMinROI * 100 + 0.5))
     elseif cmd == "ahpanel" then
         ns.db.settings.ahPanel = not ns.db.settings.ahPanel
         ns.SetAHPanelShown(ns.db.settings.ahPanel)
-        ns.Print("AH scan panel: %s.", ns.db.settings.ahPanel and "on" or "off")
+        ns.Print(L["AH scan panel: %s."], ns.db.settings.ahPanel and L["on"] or L["off"])
     elseif cmd:match("^foods") then
         ns.RecordFoods(cmd:match("^foods%s*(.*)$"))
     elseif cmd == "reloadask" then
         ns.db.settings.reloadAfterScan = not ns.db.settings.reloadAfterScan
         log.info("reloadAfterScan set to %s", tostring(ns.db.settings.reloadAfterScan))
-        ns.Print("Offer a reload after each scan: %s.", ns.db.settings.reloadAfterScan and "on" or "off")
+        ns.Print(L["Offer a reload after each scan: %s."], ns.db.settings.reloadAfterScan and L["on"] or L["off"])
     elseif cmd == "tooltip" then
         ns.db.settings.tooltip = not ns.db.settings.tooltip
-        ns.Print("Item tooltip prices: %s.", ns.db.settings.tooltip and "on" or "off")
+        ns.Print(L["Item tooltip prices: %s."], ns.db.settings.tooltip and L["on"] or L["off"])
     elseif cmd:match("^progress") then
         local mode = cmd:match("^progress%s+(%a+)")
         if mode == "milestones" or mode == "all" or mode == "off" then
             ns.db.settings.progressChat = mode
-            ns.Print("Chat progress: %s.", mode)
+            ns.Print(L["Chat progress: %s."], PROGRESS_NAMES[mode])
         else
-            ns.Print("Chat progress is %s. Use /vp progress milestones|all|off (the on-screen bar always shows).",
-                ns.db.settings.progressChat)
+            ns.Print(L["Chat progress is %s. Use /vp progress milestones|all|off (the on-screen bar always shows)."],
+                PROGRESS_NAMES[ns.db.settings.progressChat] or "?")
         end
     elseif cmd:match("^depth") then
         local n = tonumber(cmd:match("^depth%s+(%d+)"))
         if n and n > 0 then
             ns.db.settings.ahDepth = n
-            ns.Print("AH price now averages the cheapest %d units (applies from the next scan).", n)
+            ns.Print(L["AH price now averages the cheapest %d units (applies from the next scan)."], n)
         else
-            ns.Print("AH depth is %d units. Change it with /vp depth <number>.", ns.db.settings.ahDepth)
+            ns.Print(L["AH depth is %d units. Change it with /vp depth <number>."], ns.db.settings.ahDepth)
         end
     elseif cmd == "reset" then
         wipe(ns.db.vendor)
@@ -409,32 +412,32 @@ SlashCmdList.VENDORPRINTER = function(input)
         wipe(ns.db.ah100Units)
         ns.db.ahScanTime = nil
         ns.db.ahReagentScanTime = nil
-        ns.Print("Vendor and AH prices cleared.")
+        ns.Print(L["Vendor and AH prices cleared."])
         ns.Refresh()
     elseif cmd == "forget" then
         wipe(ns.char.professions)
         ns.recipesVersion = (ns.recipesVersion or 0) + 1
-        ns.Print("Recipe data for this character cleared. Open your profession windows to rescan.")
+        ns.Print(L["Recipe data for this character cleared. Open your profession windows to rescan."])
         ns.Refresh()
     else
-        ns.Print("Commands:")
-        print("  /vp - toggle the window")
-        print("  /vp scan - full AH scan (AH must be open, once per 15 min)")
-        print("  /vp reagents - scan only your recipes' reagents (no cooldown; run again to stop)")
-        print("  /vp report - earnings: real profit from what you bought, crafted and sold")
-        print("  /vp depth <n> - average the AH price over the cheapest n units (default 20)")
-        print("  /vp progress <milestones|all|off> - chat updates during scans (every 10%, every item, none)")
-        print("  /vp tooltip - toggle prices on item tooltips")
-        print("  /vp module ah|flips [on|off] - craft->AH and vendor->AH flip features")
-        print("  /vp merchant [on|off] - vendor flip alerts (highlight, panel, chat); /vp sound - its sound")
-        print("  /vp flipmin <silver> [percent] - minimum flip profit/return for alerts (default 1s, 10%)")
-        print("  /vp ahpanel - toggle the scan panel next to the AH window")
-        print("  /vp foods <ids> - record what your Cooking foods and these Well Fed buffs do (RaidRations shows the command)")
-        print("  /vp reloadask - toggle the \"Reload now?\" prompt after scans (saves prices to disk for RaidRations)")
-        print("  /vp debug - show client version and which APIs this addon can use")
-        print("  /vp reset - clear all recorded prices")
-        print("  /vp forget - clear this character's recipe data")
-        print("  /vp log [n] - show the last n log lines (default 20)")
+        ns.Print(L["Commands:"])
+        print(L["  /vp - toggle the window"])
+        print(L["  /vp scan - full AH scan (AH must be open, once per 15 min)"])
+        print(L["  /vp reagents - scan only your recipes' reagents (no cooldown; run again to stop)"])
+        print(L["  /vp report - earnings: real profit from what you bought, crafted and sold"])
+        print(L["  /vp depth <n> - average the AH price over the cheapest n units (default 20)"])
+        print(L["  /vp progress <milestones|all|off> - chat updates during scans (every 10%, every item, none)"])
+        print(L["  /vp tooltip - toggle prices on item tooltips"])
+        print(L["  /vp module ah|flips [on|off] - craft->AH and vendor->AH flip features"])
+        print(L["  /vp merchant [on|off] - vendor flip alerts (highlight, panel, chat); /vp sound - its sound"])
+        print(L["  /vp flipmin <silver> [percent] - minimum flip profit/return for alerts (default 1s, 10%)"])
+        print(L["  /vp ahpanel - toggle the scan panel next to the AH window"])
+        print(L["  /vp foods <ids> - record what your Cooking foods and these Well Fed buffs do (RaidRations shows the command)"])
+        print(L["  /vp reloadask - toggle the \"Reload now?\" prompt after scans (saves prices to disk for RaidRations)"])
+        print(L["  /vp debug - show client version and which APIs this addon can use"])
+        print(L["  /vp reset - clear all recorded prices"])
+        print(L["  /vp forget - clear this character's recipe data"])
+        print(L["  /vp log [n] - show the last n log lines (default 20)"])
         print("  /vp log level <debug|info|warn|error>, /vp log echo [on|off], /vp log clear")
     end
 end

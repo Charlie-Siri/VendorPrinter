@@ -2,6 +2,7 @@
 -- Usage: ns.Progress.Start("Reagent scan"); ns.Progress.Update(done, total, "quick pass"); ns.Progress.Finish("Done ...")
 local _, ns = ...
 local log = ns.Logger("Progress")
+local L = ns.L
 
 local Progress = {}
 ns.Progress = Progress
@@ -31,7 +32,7 @@ local function StatusText()
     if state.total and state.total > 0 then
         parts[#parts + 1] = ("%d/%d (%d%%)"):format(state.done, state.total, math.floor(state.done / state.total * 100))
         local eta = Eta()
-        if eta then parts[#parts + 1] = "ETA " .. FormatDuration(eta) end
+        if eta then parts[#parts + 1] = (L["ETA %s"]):format(FormatDuration(eta)) end
     elseif state.waitingText then
         parts[#parts + 1] = ("%s %s"):format(state.waitingText, FormatDuration(GetTime() - state.phaseStarted))
     end
@@ -77,7 +78,7 @@ local function CreateBar()
     bar:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine("Vendor Printer")
-        GameTooltip:AddLine("Drag to move. Chat updates: /vp progress <milestones|all|off>.", 1, 1, 1, true)
+        GameTooltip:AddLine(L["Drag to move. Chat updates: /vp progress <milestones|all|off>."], 1, 1, 1, true)
         GameTooltip:Show()
     end)
     bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -121,7 +122,7 @@ function Progress.Phase(phase, total, waitingText)
     state.phaseStarted, state.lastMilestone, state.waitingText = GetTime(), -1, waitingText
     log.info("Progress phase: %s / %s (%d items)", state.title, tostring(phase), total or 0)
     if ChatMode() ~= "off" and total and total > 0 then
-        ns.Print("%s: %s, %d to go.", state.title, phase, total)
+        ns.Print(L["%s: %s, %d to go."], state.title, phase, total)
     end
     Redraw()
 end
@@ -135,7 +136,7 @@ function Progress.Update(done, total)
     local mode = ChatMode()
     if mode == "off" or state.total == 0 then return end
     local eta = Eta()
-    local etaText = eta and (", ETA " .. FormatDuration(eta)) or ""
+    local etaText = eta and (", " .. (L["ETA %s"]):format(FormatDuration(eta))) or ""
     if mode == "all" then
         print(("|cff33ff99Vendor Printer|r: %s %d/%d%s"):format(state.phase or state.title, done, state.total, etaText))
     else
@@ -157,7 +158,7 @@ function Progress.Finish(text)
     state = nil
     if not bar then return end
     bar.status:SetValue(1)
-    bar.text:SetText(text or "Done")
+    bar.text:SetText(text or L["Done"])
     local token = {}
     bar.hideToken = token
     C_Timer.After(HIDE_AFTER, function()

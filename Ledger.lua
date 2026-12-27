@@ -4,21 +4,22 @@
 -- Stored per character in VendorPrinterCharDB.ledger.
 local addonName, ns = ...
 local log = ns.Logger("Ledger")
+local L = ns.L
 
 local MAX_TX = 1000        -- recent transactions kept for the report
 local CONFIRM_WINDOW = 5   -- seconds a purchase or sale waits for the money to change (else the server refused it)
 local CRAFT_WINDOW = 10    -- seconds a craft waits for its product to reach the bags
 
-local L                    -- VendorPrinterCharDB.ledger
+local book                    -- VendorPrinterCharDB.ledger
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
 
 -- Report order and labels.
 ns.ACTIVITIES = {
-    { key = "craftVendor", label = "Craft, sell to vendor" },
-    { key = "craftAH", label = "Craft, sell on AH" },
-    { key = "flip", label = "Vendor -> AH flips" },
-    { key = "resale", label = "Other resales" },
+    { key = "craftVendor", label = L["Craft, sell to vendor"] },
+    { key = "craftAH", label = L["Craft, sell on AH"] },
+    { key = "flip", label = L["Vendor -> AH flips"] },
+    { key = "resale", label = L["Other resales"] },
 }
 
 local function Today(offsetDays) return date("%Y-%m-%d", time() - (offsetDays or 0) * 86400) end
@@ -41,15 +42,15 @@ end
 ns.On("ADDON_LOADED", function(_, loaded)
     if loaded ~= addonName then return end
     ns.char.ledger = ns.char.ledger or {}
-    L = ns.char.ledger
-    for _, key in ipairs({ "lots", "tx", "days", "items", "activities", "totals" }) do L[key] = L[key] or {} end
-    L.started = L.started or time()
+    book = ns.char.ledger
+    for _, key in ipairs({ "lots", "tx", "days", "items", "activities", "totals" }) do book[key] = book[key] or {} end
+    book.started = book.started or time()
     local stock = 0
-    for _ in pairs(L.lots) do stock = stock + 1 end
-    log.info("Ledger: %d transactions, %d items in stock, tracking since %s", #L.tx, stock, date("%Y-%m-%d", L.started))
+    for _ in pairs(book.lots) do stock = stock + 1 end
+    log.info("Ledger: %d transactions, %d items in stock, tracking since %s", #book.tx, stock, date("%Y-%m-%d", book.started))
 end)
 
-function ns.GetLedger() return L end
+function ns.GetLedger() return book end
 
 ---------------------------------------------------------------------------
 -- Which purchases count: reagents of your recipes, and vendor items with an AH price (flip candidates)
@@ -77,14 +78,14 @@ end
 -- Stock: lots of { q = units, c = unit cost, o = origin (vendor|ah|craft), e = cost partly estimated }
 ---------------------------------------------------------------------------
 local function AddLot(itemID, qty, unitCost, origin, estimated)
-    local lots = L.lots[itemID] or {}
-    L.lots[itemID] = lots
+    local lots = book.lots[itemID] or {}
+    book.lots[itemID] = lots
     lots[#lots + 1] = { q = qty, c = unitCost, o = origin, e = estimated or nil, t = time() }
 end
 
 -- Takes up to `qty` units, oldest first. Returns cost, units found, the main origin, units with an estimated cost.
 local function TakeLots(itemID, qty)
-    local lots = L.lots[itemID]
+    local lots = book.lots[itemID]
     local cost, found, estimated, byOrigin = 0, 0, 0, {}
     while lots and lots[1] and found < qty do
         local lot = lots[1]
@@ -96,7 +97,7 @@ local function TakeLots(itemID, qty)
         lot.q = lot.q - take
         if lot.q <= 0 then table.remove(lots, 1) end
     end
-    if lots and #lots == 0 then L.lots[itemID] = nil end
+    if lots and #lots == 0 then book.lots[itemID] = nil end
     local origin, most = nil, 0
     for o, n in pairs(byOrigin) do
         if n > most then origin, most = o, n end
@@ -106,12 +107,12 @@ end
 
 local function AddTx(tx)
     tx.t = time()
-    local list = L.tx
+    local list = book.tx
     list[#list + 1] = tx
     if #list > MAX_TX + 100 then
         local keep = {}
         for i = #list - MAX_TX + 1, #list do keep[#keep + 1] = list[i] end
-        L.tx = keep
+        book.tx = keep
     end
     Changed()
 end
@@ -119,7 +120,7 @@ end
 local function RecordBuy(itemID, qty, total, source)
     if qty <= 0 or total <= 0 then return end
     AddLot(itemID, qty, total / qty, source)
-    Bump(L.days, Today(), { spent = total })
+    Bump(book.days, Today(), { spent = total })
     AddTx({ k = "buy", i = itemID, q = qty, m = total, s = source })
     log.info("Bought %dx %s for %.0fc (%s)", qty, ItemLabel(itemID), total, source)
 end
@@ -139,10 +140,10 @@ local function RecordSale(itemID, qty, revenue, channel)
     elseif origin == "vendor" and channel == "ah" then activity = "flip"
     else activity = "resale" end
     local fields = { revenue = share, cost = cost, profit = profit, sales = 1, units = found }
-    Bump(L.days, Today(), fields)
-    Bump(L.activities, activity, fields)
-    Bump(L.items, itemID, fields)
-    Bump(L, "totals", { cost = cost, estimatedCost = estimated > 0 and cost * estimated / found or 0 })
+    Bump(book.days, Today(), fields)
+    Bump(book.activities, activity, fields)
+    Bump(book.items, itemID, fields)
+    Bump(book, "totals", { cost = cost, estimatedCost = estimated > 0 and cost * estimated / found or 0 })
     AddTx({ k = "sell", i = itemID, q = qty, m = revenue, s = channel, p = profit, a = activity, tq = found,
         e = estimated > 0 or nil })
     log.info("Sold %dx %s for %.0fc (%s, %s): %d tracked, cost %.0fc, profit %.0fc%s", qty, ItemLabel(itemID), revenue,
@@ -225,10 +226,10 @@ end
 
 if C_Container and C_Container.UseContainerItem then
     hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
-        if not (L and MerchantFrame and MerchantFrame:IsShown()) then return end
+        if not (book and MerchantFrame and MerchantFrame:IsShown()) then return end
         local info = C_Container.GetContainerItemInfo(bag, slot)
         local itemID = info and info.itemID
-        if not itemID or not L.lots[itemID] then return end   -- only stock with a known cost matters
+        if not itemID or not book.lots[itemID] then return end   -- only stock with a known cost matters
         local sell = ns.GetSellPrice(itemID)
         if not sell or sell <= 0 then return end
         local qty = info.stackCount or 1
@@ -293,19 +294,19 @@ local function ItemIDByName(name)
     local _, link = GetItemInfo(name)
     local id = link and tonumber(link:match("item:(%d+)"))
     if id then return id end
-    for itemID in pairs(L.lots) do
+    for itemID in pairs(book.lots) do
         if GetItemInfo(itemID) == name then return itemID end
     end
 end
 
 local function OnMailMoney(index)
-    if not (L and GetInboxHeaderInfo and GetInboxInvoiceInfo) then return end
+    if not (book and GetInboxHeaderInfo and GetInboxInvoiceInfo) then return end
     local _, _, _, _, money = GetInboxHeaderInfo(index)
     if not money or money <= 0 then return end
     local invoiceType, itemName, _, bid, _, _, consignment, _, _, count = GetInboxInvoiceInfo(index)
     if invoiceType ~= "seller" or not itemName or not bid then return end
     local itemID = ItemIDByName(itemName)
-    if not itemID or not L.lots[itemID] then
+    if not itemID or not book.lots[itemID] then
         log.debug("AH sale of %q: not in tracked stock, not counted", itemName)
         return
     end
@@ -368,14 +369,14 @@ local castFrame = CreateFrame("Frame")
 castFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 castFrame:SetScript("OnEvent", function(_, _, unit, _, spellID)
     ns.SafeCall("Event:UNIT_SPELLCAST_SUCCEEDED", function()
-        if not L then return end
+        if not book then return end
         local recipe = FindRecipe(spellID)   -- profession recipe IDs are their spell IDs
         if not recipe then return end
         local cost, estimated = 0, false
         for _, slot in ipairs(recipe.reagents) do
             local id = slot.ids[1]
             for _, candidate in ipairs(slot.ids) do
-                if L.lots[candidate] then id = candidate break end
+                if book.lots[candidate] then id = candidate break end
             end
             local c, found, _, est = TakeLots(id, slot.qty)
             local missing = slot.qty - found
@@ -401,7 +402,7 @@ ns.On("BAG_UPDATE_DELAYED", function() ResolveCrafts(false) end)
 function ns.LedgerPeriod(days)
     local out = { profit = 0, revenue = 0, cost = 0, sales = 0, spent = 0 }
     local from = days and Today(days - 1) or nil
-    for day, e in pairs(L.days) do
+    for day, e in pairs(book.days) do
         if not from or day >= from then
             for k in pairs(out) do out[k] = out[k] + (e[k] or 0) end
         end
@@ -412,7 +413,7 @@ end
 -- Units and cost of stock bought or crafted but not sold yet.
 function ns.LedgerStock()
     local units, cost = 0, 0
-    for _, lots in pairs(L.lots) do
+    for _, lots in pairs(book.lots) do
         for _, lot in ipairs(lots) do
             units = units + lot.q
             cost = cost + lot.q * lot.c
@@ -422,9 +423,9 @@ function ns.LedgerStock()
 end
 
 function ns.ResetLedger()
-    wipe(L)
-    for _, key in ipairs({ "lots", "tx", "days", "items", "activities", "totals" }) do L[key] = {} end
-    L.started = time()
+    wipe(book)
+    for _, key in ipairs({ "lots", "tx", "days", "items", "activities", "totals" }) do book[key] = {} end
+    book.started = time()
     pendingCrafts, expected = {}, {}
     log.info("Ledger reset")
     Changed()

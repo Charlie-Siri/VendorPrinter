@@ -1,6 +1,7 @@
 -- Prices: vendor prices recorded from merchants, AH prices from a full scan or a reagent-only scan.
 local _, ns = ...
 local log = ns.Logger("Prices")
+local L = ns.L
 
 local AH_THROTTLE = 15 * 60   -- Blizzard allows one full AH scan per 15 minutes
 local CHUNK = 2000            -- listings processed per frame, avoids freezing on big scans
@@ -81,7 +82,7 @@ local function ScanMerchant()
     log.info("Merchant scan done: %d new, %d lowered, %d skipped (currency/free/unknown), %d vendor prices total",
         added, lowered, skipped, ns.CountKeys(vendor))
     if added > 0 then
-        ns.Print("Recorded %d new vendor price%s.", added, added == 1 and "" or "s")
+        ns.Print(added == 1 and L["Recorded %d new vendor price."] or L["Recorded %d new vendor prices."], added)
     end
     if added > 0 or lowered > 0 then ns.Refresh() end
     if ns.OnMerchantScanned then ns.OnMerchantScanned(merchantItems, npc, zone) end
@@ -108,18 +109,18 @@ function ns.StartAHScan(manual)
         if manual and chat then ns.Print(chat) end
     end
     if not (C_AuctionHouse and C_AuctionHouse.ReplicateItems) then
-        return refuse("C_AuctionHouse.ReplicateItems missing", "This client has no full AH scan API (C_AuctionHouse.ReplicateItems).")
+        return refuse("C_AuctionHouse.ReplicateItems missing", L["This client has no full AH scan API (C_AuctionHouse.ReplicateItems)."])
     end
     if not ns.ahOpen then
-        return refuse("AH not open", "Open the Auction House first.")
+        return refuse("AH not open", L["Open the Auction House first."])
     end
     if scanPending then
-        return refuse("full scan already running (" .. tostring(scanPending) .. ")", "A scan is already running.")
+        return refuse("full scan already running (" .. tostring(scanPending) .. ")", L["A scan is already running."])
     end
     local cooldown = ns.AHScanCooldown()
     if cooldown > 0 then
         return refuse(("cooldown %ds left"):format(cooldown),
-            ("Next full scan available in %d:%02d."):format(math.floor(cooldown / 60), cooldown % 60))
+            (L["Next full scan available in %d:%02d."]):format(math.floor(cooldown / 60), cooldown % 60))
     end
     -- A full scan covers every reagent, so a running reagent scan is pointless.
     if ns.IsReagentScanning() then
@@ -130,17 +131,17 @@ function ns.StartAHScan(manual)
     scanPending = true
     fullScanStartedAt = GetTime()
     log.info("Full scan requested (%s), ReplicateItems() sent", manual and "manual" or "auto")
-    ns.Print("Scanning the Auction House...")
-    ns.Progress.Start("Full AH scan")
-    ns.Progress.Phase("downloading", 0, "waiting for server")
+    ns.Print(L["Scanning the Auction House..."])
+    ns.Progress.Start(L["Full AH scan"])
+    ns.Progress.Phase(L["downloading"], 0, L["waiting for server"])
     C_AuctionHouse.ReplicateItems()
     -- If the server never answers (throttled, AH closed mid-scan), don't stay stuck on "Scanning...".
     ns.After(SCAN_TIMEOUT, "FullScanTimeout", function()
         if scanPending == true then
             scanPending = false
-            ns.Progress.Finish("Full scan: no answer from the server")
+            ns.Progress.Finish(L["Full scan: no answer from the server"])
             log.warn("Full scan timed out after %ds with no REPLICATE_ITEM_LIST_UPDATE", SCAN_TIMEOUT)
-            ns.Print("The AH didn't return scan data. Try again later with /vp scan.")
+            ns.Print(L["The AH didn't return scan data. Try again later with /vp scan."])
             ns.Refresh()
         end
     end)
@@ -169,7 +170,7 @@ local function ProcessReplicate()
     local dataAt = GetTime()
     log.info("Full scan data arrived after %.1fs: %d listings, processing in chunks of %d",
         dataAt - fullScanStartedAt, total, CHUNK)
-    ns.Progress.Phase("processing listings", total)
+    ns.Progress.Phase(L["processing listings"], total)
 
     local function finish()
         local depth = math.max(ns.db.settings.ahDepth or 20, 1)
@@ -192,10 +193,10 @@ local function ProcessReplicate()
         local seconds = math.floor(GetTime() - fullScanStartedAt + 0.5)
         log.info("Full scan finished: %d listings (%d skipped: no buyout/count/itemID), %d items priced (was %d), depth %d, processing %.1fs, total %.1fs",
             total, skipped, itemCount, oldCount, depth, GetTime() - dataAt, GetTime() - fullScanStartedAt)
-        ns.Progress.Finish(("Full scan done in %s: %d items priced"):format(ns.Progress.FormatDuration(seconds), itemCount))
-        ns.Print("Full AH scan done in %ds: %d listings, %d items priced.", seconds, total, itemCount)
+        ns.Progress.Finish((L["Full scan done in %s: %d items priced"]):format(ns.Progress.FormatDuration(seconds), itemCount))
+        ns.Print(L["Full AH scan done in %ds: %d listings, %d items priced."], seconds, total, itemCount)
         ns.Refresh()
-        ns.OfferReload("Full AH scan")
+        ns.OfferReload(L["Full AH scan"])
     end
 
     local function step()
@@ -257,7 +258,7 @@ ns.On("REPLICATE_ITEM_LIST_UPDATE", function()
         scanPending = "processing"
         lastProcessed = GetTime()
         fullScanStartedAt = GetTime()
-        ns.Progress.Start("Full AH scan (another addon's)")
+        ns.Progress.Start(L["Full AH scan (another addon's)"])
         ProcessReplicate()
     end)
 end)
@@ -281,9 +282,8 @@ function ns.OfferReload(scanName)
         return
     end
     StaticPopupDialogs.VENDORPRINTER_RELOAD_AFTER_SCAN = StaticPopupDialogs.VENDORPRINTER_RELOAD_AFTER_SCAN or {
-        text = "Vendor Printer: %s done.\n\nWoW saves addon data to disk only when you reload or log out, "
-            .. "so RaidRations can't see it yet.\n\nReload now?",
-        button1 = "Reload", button2 = "Later",
+        text = L["Vendor Printer: %s done.\n\nWoW saves addon data to disk only when you reload or log out, so RaidRations can't see it yet.\n\nReload now?"],
+        button1 = L["Reload"], button2 = L["Later"],
         OnAccept = function()
             log.info("Reload prompt: reloading")
             ReloadUI()
@@ -397,24 +397,25 @@ function ns.FinishReagentScan(stopped, reason)
         scan.detailStarted and (GetTime() - scan.detailStarted) or 0)
     local secondsText = ns.Progress.FormatDuration(seconds)
     if stopped then
-        ns.Progress.Finish("Item scan stopped" .. (reason and (" (" .. reason .. ")") or ""))
-        ns.Print("Item scan stopped%s.", reason and (" (" .. reason .. ")") or "")
+        local text = reason and (L["Item scan stopped (%s)"]):format(L[reason]) or L["Item scan stopped"]
+        ns.Progress.Finish(text)
+        ns.Print("%s.", text)
     else
         ns.db.ahReagentScanTime = time()
-        ns.Progress.Finish(("Item scan done in %s"):format(secondsText))
-        ns.Print("Item scan done in %s: %d items checked, %d found by the quick search, %d detail-checked.",
+        ns.Progress.Finish((L["Item scan done in %s"]):format(secondsText))
+        ns.Print(L["Item scan done in %s: %d items checked, %d found by the quick search, %d detail-checked."],
             secondsText, #scan.all, scan.quickFound + (scan.quickUsed and 0 or scan.found), #(scan.detail or {}))
         if scan.keptMissing > 0 then
-            ns.Print("%d items weren't in the quick search's results and kept their last price (the AH's quick search leaves items out).",
+            ns.Print(L["%d items weren't in the quick search's results and kept their last price (the AH's quick search leaves items out)."],
                 scan.keptMissing)
         end
         if scan.batchTimeouts > 0 or scan.timeouts > 0 then
-            ns.Print("|cffffb040Warning:|r %d batch(es) and %d item(s) got no answer from the AH; those kept their old prices. /vp log has details.",
+            ns.Print(L["|cffffb040Warning:|r %d batch(es) and %d item(s) got no answer from the AH; those kept their old prices. /vp log has details."],
                 scan.batchTimeouts, scan.timeouts)
         end
     end
     ns.Refresh()
-    if not stopped then ns.OfferReload("Item scan") end
+    if not stopped then ns.OfferReload(L["Item scan"]) end
 end
 
 ---------------------------------------------------------------------------
@@ -532,7 +533,7 @@ local function StartDetailPass(queue, why)
         ns.FinishReagentScan(false)
         return
     end
-    ns.Progress.Phase("detail prices", #queue)
+    ns.Progress.Phase(L["detail prices"], #queue)
     NextDetail()
 end
 
@@ -653,17 +654,17 @@ function ns.StartReagentScan(manual)
     end
     local AH = C_AuctionHouse
     if not (AH and AH.SendSearchQuery and AH.MakeItemKey) then
-        return refuse("SendSearchQuery/MakeItemKey missing", "This client has no AH item search API.")
+        return refuse("SendSearchQuery/MakeItemKey missing", L["This client has no AH item search API."])
     end
     if reagentScan then
         if manual then ns.FinishReagentScan(true, "stopped by you") end   -- clicking again stops it
         return
     end
     if not ns.ahOpen then
-        return refuse("AH not open", "Open the Auction House first.")
+        return refuse("AH not open", L["Open the Auction House first."])
     end
     if scanPending then
-        return refuse("full scan running", "A full scan is running; it already covers every reagent.")
+        return refuse("full scan running", L["A full scan is running; it already covers every reagent."])
     end
     local reagents = ns.NeededReagents()
     local canBatch = AH.SearchForItemKeys and AH.GetBrowseResults and true or false
@@ -674,7 +675,7 @@ function ns.StartReagentScan(manual)
     end
     if #all == 0 then
         return refuse("nothing to scan (no recipes or vendor items recorded)",
-            "Nothing to scan yet. Open your profession windows or visit vendors first.")
+            L["Nothing to scan yet. Open your profession windows or visit vendors first."])
     end
 
     reagentScan = {
@@ -686,9 +687,9 @@ function ns.StartReagentScan(manual)
         manual and "manual" or "auto", #all, counts.reagents, counts.outputs, counts.vendor,
         tostring(ns.db.settings.learnedOnly), Depth(),
         canBatch and "available" or "UNAVAILABLE (SearchForItemKeys missing), detail-checking reagents only")
-    ns.Print("Scanning %d items (%d reagents, %d crafted items, %d vendor items)...",
+    ns.Print(L["Scanning %d items (%d reagents, %d crafted items, %d vendor items)..."],
         #all, counts.reagents, counts.outputs, counts.vendor)
-    ns.Progress.Start("Item scan")
+    ns.Progress.Start(L["Item scan"])
 
     if canBatch then
         for i = 1, #all, BATCH_SIZE do
@@ -696,7 +697,7 @@ function ns.StartReagentScan(manual)
             for j = i, math.min(i + BATCH_SIZE - 1, #all) do batch[#batch + 1] = all[j] end
             reagentScan.batches[#reagentScan.batches + 1] = batch
         end
-        ns.Progress.Phase("quick prices", #all)
+        ns.Progress.Phase(L["quick prices"], #all)
         SendBatch()
     else
         StartDetailPass(all, "no batch search on this client")
@@ -719,19 +720,19 @@ end
 
 -- Button label + enabled state, shared by the main window and the AH panel so they always agree.
 function ns.FullScanButtonState()
-    if ns.IsAHScanning() then return "Scanning...", false end
-    if not ns.ahOpen then return "Full scan", false end
+    if ns.IsAHScanning() then return L["Scanning..."], false end
+    if not ns.ahOpen then return L["Full scan"], false end
     local cooldown = ns.AHScanCooldown()
     if cooldown > 0 then
-        return ("Full scan (%d:%02d)"):format(math.floor(cooldown / 60), cooldown % 60), false
+        return (L["Full scan (%d:%02d)"]):format(math.floor(cooldown / 60), cooldown % 60), false
     end
-    return "Full scan", true
+    return L["Full scan"], true
 end
 
 function ns.ItemScanButtonState()
     local done, total, phase = ns.ReagentScanProgress()
-    if done then return ("Stop %s %d/%d"):format(phase == "quick" and "Q" or "D", done, total), true end
-    return "Scan items", ns.ahOpen and not ns.IsAHScanning()
+    if done then return (L["Stop %s %d/%d"]):format(phase == "quick" and "Q" or "D", done, total), true end
+    return L["Scan items"], ns.ahOpen and not ns.IsAHScanning()
 end
 
 ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, itemID)
@@ -767,7 +768,7 @@ end)
 --   "off"  nothing; use the scan buttons or /vp scan, /vp reagents.
 ---------------------------------------------------------------------------
 function ns.ScanOnOpenText()
-    return ({ ask = "ask whether to scan", auto = "scan right away", off = "don't scan" })[ns.db.settings.scanOnOpen] or "?"
+    return ({ ask = L["ask whether to scan"], auto = L["scan right away"], off = L["don't scan"] })[ns.db.settings.scanOnOpen] or "?"
 end
 
 local function PricesAge()
@@ -776,25 +777,25 @@ local function PricesAge()
 end
 
 local function AgeText(age)
-    if not age then return "no AH prices yet" end
-    if age < 3600 then return ("prices %d min old"):format(math.floor(age / 60)) end
-    if age < 2 * 86400 then return ("prices %d h old"):format(math.floor(age / 3600)) end
-    return ("prices %d days old"):format(math.floor(age / 86400))
+    if not age then return L["no AH prices yet"] end
+    if age < 3600 then return (L["prices %d min old"]):format(math.floor(age / 60)) end
+    if age < 2 * 86400 then return (L["prices %d h old"]):format(math.floor(age / 3600)) end
+    return (L["prices %d days old"]):format(math.floor(age / 86400))
 end
 
 local function AskToScan(cooldown, age)
     local offers = {}
     if cooldown == 0 then
-        offers[#offers + 1] = { kind = "full", label = "Full scan", run = function()
+        offers[#offers + 1] = { kind = "full", label = L["Full scan"], run = function()
             log.info("Prompt: full scan picked")
             ns.StartAHScan(true)
         end }
     end
     if age == nil or age > AUTO_REAGENT_AGE then
-        offers[#offers + 1] = { kind = "quick", label = "Scan items", run = function()
+        offers[#offers + 1] = { kind = "quick", label = L["Scan items"], run = function()
             log.info("Prompt: item scan picked")
             ns.StartReagentScan(true)
-        end, tip = "Reagents, crafted items and vendor flips: batched searches, no cooldown. Can take a while with many recipes." }
+        end, tip = L["Reagents, crafted items and vendor flips: batched searches, no cooldown. Can take a while with many recipes."] }
     end
     if #offers == 0 then
         log.info("Scan prompt: nothing to offer (full scan cooldown %ds, %s)", cooldown, AgeText(age))

@@ -2,6 +2,7 @@
 -- One column at a time; `state` is a table { key, dir } kept in settings so it survives /reload.
 local _, ns = ...
 local log = ns.Logger("Sort")
+local L = ns.L
 
 local ARROW = "Interface\\Buttons\\UI-SortArrow"
 
@@ -74,7 +75,7 @@ function ns.SortHeader(opts)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine(text:GetText() or "")
-        GameTooltip:AddLine("Click to sort: ascending, descending, then off.", 1, 1, 1, true)
+        GameTooltip:AddLine(L["Click to sort: ascending, descending, then off."], 1, 1, 1, true)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)

@@ -3,6 +3,7 @@
 -- gives which. RaidRations pairs them by the stats in the two texts (VendorPrinterDB.foods).
 local _, ns = ...
 local log = ns.Logger("Foods")
+local L = ns.L
 
 local COOKING = 185          -- Cooking skill line ID
 local TRIES, RETRY = 6, 1    -- item and spell text arrives from the server a moment after it is asked for
@@ -74,14 +75,14 @@ end
 -- /vp foods <Well Fed spell IDs>: RaidRations shows the command to paste, with the IDs seen in raids.
 function ns.RecordFoods(args)
     if busy then
-        ns.Print("Still looking up foods, one moment.")
+        ns.Print(L["Still looking up foods, one moment."])
         return
     end
     local buffs = {}
     for id in (args or ""):gmatch("%d+") do buffs[#buffs + 1] = tonumber(id) end
     local items = CookingOutputs()
     if not next(items) then
-        ns.Print("No Cooking recipes recorded on this character yet: open your Cooking window once, then try again.")
+        ns.Print(L["No Cooking recipes recorded on this character yet: open your Cooking window once, then try again."])
         return
     end
     local out = { time = time(), character = UnitName("player"), items = {}, buffs = {} }
@@ -115,11 +116,11 @@ function ns.RecordFoods(args)
         end
         log.info("Food lookup done: %d of %d foods, %d of %d buffs (unknown: %s)", ns.CountKeys(out.items), wanted,
             found, #buffs, table.concat(unknown, ", "))
-        ns.Print("Food lookup done: %d foods, %d of %d Well Fed buffs%s.", ns.CountKeys(out.items), found, #buffs,
-            #unknown > 0 and (" (not found: " .. table.concat(unknown, ", ") .. ")") or "")
-        ns.OfferReload("Food lookup")
+        ns.Print(L["Food lookup done: %d foods, %d of %d Well Fed buffs."], ns.CountKeys(out.items), found, #buffs)
+        if #unknown > 0 then ns.Print(L["Not found: %s"], table.concat(unknown, ", ")) end
+        ns.OfferReload(L["Food lookup"])
     end
     busy = true
-    ns.Print("Looking up %d foods and %d buffs...", wanted, #buffs)
+    ns.Print(L["Looking up %d foods and %d buffs..."], wanted, #buffs)
     Pass()
 end

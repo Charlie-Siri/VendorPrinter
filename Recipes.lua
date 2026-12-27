@@ -1,6 +1,7 @@
 -- Recipes: reads the open profession window (learned and unlearned recipes) into per-character data.
 local _, ns = ...
 local log = ns.Logger("Recipes")
+local L = ns.L
 
 local BASIC = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
 
@@ -211,7 +212,7 @@ function ns.ScanRecipes()
         "Scan %s: %d recipe IDs, %d with item output, %d added, %d newly learned -> %d stored (%d learned)",
         profName, #ids, read, added, newlyLearned, count, learned)
     if changed then
-        ns.Print("%s: %d craftable-item recipes (%d learned).", profName, count, learned)
+        ns.Print(L["%s: %d craftable-item recipes (%d learned)."], profName, count, learned)
     end
     ns.Refresh()
 end
@@ -225,7 +226,7 @@ function ns.OpenRecipe(recipeID, profName, recipeName)
     local T = C_TradeSkillUI
     if not (T and recipeID) then return false end
     if InCombatLockdown and InCombatLockdown() then
-        ns.Print("Can't open the %s window in combat.", tostring(profName))
+        ns.Print(L["Can't open the %s window in combat."], tostring(profName))
         return false
     end
     if T.OpenRecipe then
@@ -241,7 +242,7 @@ function ns.OpenRecipe(recipeID, profName, recipeName)
         log.info("Open %s (skill line %d) for recipe %d: %s", profName, prof.skillLineID, recipeID, ok and "ok" or tostring(err))
         if ok then return true end
     end
-    ns.Print("Open your %s window to see %s (the game didn't let the addon open it).", tostring(profName), tostring(recipeName))
+    ns.Print(L["Open your %s window to see %s (the game didn't let the addon open it)."], tostring(profName), tostring(recipeName))
     return false
 end
 

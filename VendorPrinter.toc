@@ -1,11 +1,18 @@
 ## Interface: 16001
 ## Title: Vendor Printer
 ## Notes: Finds recipes that make money when you buy reagents (AH or vendor, whichever is cheaper) and sell the result to a vendor.
-## Version: 0.7.2
+## Notes-esES: Encuentra recetas que dan ganancias al comprar los componentes (en la casa de subastas o a un mercader, lo más barato) y vender el resultado a un mercader.
+## Notes-esMX: Encuentra recetas que dan ganancias al comprar los componentes (en la casa de subastas o a un vendedor, lo más barato) y vender el resultado a un vendedor.
+## Notes-ptBR: Encontra receitas que dão lucro comprando os reagentes (na Casa de Leilões ou de um comerciante, o que for mais barato) e vendendo o resultado a um comerciante.
+## Version: 0.8.0
 ## SavedVariables: VendorPrinterDB, VendorPrinterLog
 ## SavedVariablesPerCharacter: VendorPrinterCharDB
 
 Log.lua
+Locale.lua
+Locales\esES.lua
+Locales\esMX.lua
+Locales\ptBR.lua
 AHScanAsk.lua
 AHButtons.lua
 Core.lua

@@ -3,6 +3,7 @@
 -- when the vendor sells out, your money runs out, or the items stop arriving (bags full).
 local _, ns = ...
 local log = ns.Logger("BulkBuy")
+local L = ns.L
 
 local TICK = 0.3          -- seconds between checks while buying
 local ARRIVE_TIMEOUT = 3  -- seconds to wait for a purchase to show up in the bags
@@ -54,17 +55,17 @@ local function UpdatePreview()
     local info = dialog.info
     local n = tonumber(dialog.box:GetText()) or 0
     if info.lot > 1 then n = math.ceil(n / info.lot) * info.lot end
-    if n <= 0 then dialog.preview:SetText("Enter an amount.") return end
+    if n <= 0 then dialog.preview:SetText(L["Enter an amount."]) return end
     local purchases = #Plan(n, info.perBuy)
-    local stock = info.available >= 0 and ("  |cffff8040Vendor has %d.|r"):format(info.available * info.lot) or ""
-    dialog.preview:SetText(("%s in %d purchase%s of up to %d.%s"):format(
-        ns.Money(UnitPrice(info) * n), purchases, purchases == 1 and "" or "s", info.perBuy, stock))
+    local stock = info.available >= 0 and (L["  |cffff8040Vendor has %d.|r"]):format(info.available * info.lot) or ""
+    dialog.preview:SetText((purchases == 1 and L["%s in %d purchase of up to %d."] or L["%s in %d purchases of up to %d."]):format(
+        ns.Money(UnitPrice(info) * n), purchases, info.perBuy) .. stock)
 end
 
 local function SetBusy(busy)
     dialog.box:SetEnabled(not busy)
     dialog.buy:SetEnabled(not busy)
-    dialog.cancel:SetText(busy and "Stop" or "Cancel")
+    dialog.cancel:SetText(busy and L["Stop"] or L["Cancel"])
     dialog.bar:SetShown(busy)
 end
 
@@ -83,7 +84,7 @@ local function CreateDialog()
 
     d.title = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     d.title:SetPoint("TOP", 0, -6)
-    d.title:SetText("Buy in bulk")
+    d.title:SetText(L["Buy in bulk"])
     d.item = d:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     d.item:SetPoint("TOP", 0, -34)
     d.item:SetWidth(270)
@@ -99,7 +100,7 @@ local function CreateDialog()
     d.box:SetScript("OnEscapePressed", function() d:Hide() end)
     local unit = d:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     unit:SetPoint("LEFT", d.box, "RIGHT", 8, 0)
-    unit:SetText("items")
+    unit:SetText(L["items"])
 
     d.preview = d:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     d.preview:SetPoint("TOP", d.item, "BOTTOM", 0, -40)
@@ -121,26 +122,26 @@ local function CreateDialog()
     d.buy = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
     d.buy:SetSize(100, 22)
     d.buy:SetPoint("BOTTOMRIGHT", d, "BOTTOM", -4, 12)
-    d.buy:SetText("Buy")
+    d.buy:SetText(L["Buy"])
     d.buy:SetScript("OnClick", function() ns.SafeCall("BulkBuy", ns.StartBulkBuy) end)
     d.cancel = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
     d.cancel:SetSize(100, 22)
     d.cancel:SetPoint("BOTTOMLEFT", d, "BOTTOM", 4, 12)
-    d.cancel:SetText("Cancel")
+    d.cancel:SetText(L["Cancel"])
     d.cancel:SetScript("OnClick", function()
-        if job then ns.SafeCall("BulkStop", ns.StopBulkBuy, "stopped") else d:Hide() end
+        if job then ns.SafeCall("BulkStop", ns.StopBulkBuy) else d:Hide() end
     end)
     d:SetScript("OnHide", function() if job then ns.StopBulkBuy("window closed") end end)
     dialog = d
 end
 
 local function OpenDialog(index)
-    if job then ns.Print("Still buying %s; stop that first.", job.info.name) return end
+    if job then ns.Print(L["Still buying %s; stop that first."], job.info.name) return end
     local info = SlotInfo(index)
     if not info then log.warn("Alt+click on merchant slot %s: no item info", tostring(index)) return end
     if not dialog then CreateDialog() end
     dialog.info = info
-    dialog.item:SetText(("%s  |cffffffff%s each|r"):format(info.link or info.name, ns.Money(UnitPrice(info))))
+    dialog.item:SetText((L["%s  |cffffffff%s each|r"]):format(info.link or info.name, ns.Money(UnitPrice(info))))
     dialog.box:SetText(tostring(info.perBuy))
     dialog.box:HighlightText()
     SetBusy(false)
@@ -161,10 +162,9 @@ local function Finish(reason)
     if j.ticker then j.ticker:Cancel() end
     local got = GetItemCount(j.info.itemID) - j.startCount
     local spent = j.startMoney - GetMoney()
-    local why = reason and (" (" .. reason .. ")") or ""
-    ns.Print("Bought %dx %s in %d purchase%s for %s%s.", got, j.info.link or j.info.name, j.purchases,
-        j.purchases == 1 and "" or "s", ns.Money(spent), why)
-    log.info("Bulk buy done: %d of %d %s, %d purchases, %.0fc%s", got, j.want, j.info.name, j.purchases, spent, why)
+    ns.Print((j.purchases == 1 and L["Bought %dx %s in %d purchase for %s."] or L["Bought %dx %s in %d purchases for %s."]):format(got,
+        j.info.link or j.info.name, j.purchases, ns.Money(spent)) .. (reason and (" (" .. L[reason] .. ")") or ""))
+    log.info("Bulk buy done: %d of %d %s, %d purchases, %.0fc, %s", got, j.want, j.info.name, j.purchases, spent, reason or "complete")
     if dialog then
         SetBusy(false)
         if not reason then dialog:Hide() end
@@ -179,7 +179,7 @@ local function Step()
     if not (MerchantFrame and MerchantFrame:IsShown()) then return Finish("merchant closed") end
     local got = GetItemCount(j.info.itemID) - j.startCount
     dialog.bar:SetValue(got / j.want)
-    dialog.bar.text:SetText(("%d / %d  (%d purchase%s)"):format(got, j.want, j.purchases, j.purchases == 1 and "" or "s"))
+    dialog.bar.text:SetText((j.purchases == 1 and L["%d / %d  (%d purchase)"] or L["%d / %d  (%d purchases)"]):format(got, j.want, j.purchases))
     if j.waiting then
         if got >= j.expect then
             j.waiting = false
@@ -213,7 +213,7 @@ function ns.StartBulkBuy()
     local info = SlotInfo(dialog.info.index) or dialog.info
     local want = tonumber(dialog.box:GetText()) or 0
     if info.lot > 1 then want = math.ceil(want / info.lot) * info.lot end
-    if want <= 0 then ns.Print("Enter how many to buy.") return end
+    if want <= 0 then ns.Print(L["Enter how many to buy."]) return end
     job = { info = info, want = want, purchases = 0, startCount = GetItemCount(info.itemID), startMoney = GetMoney() }
     log.info("Bulk buy start: %d x %s, planned %d purchases of up to %d", want, info.name, #Plan(want, info.perBuy), info.perBuy)
     SetBusy(true)

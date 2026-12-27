@@ -15,7 +15,7 @@
 --   info   = optional short line for the window ("prices 2 h old")
 -- OnChoice(addon, fn): fn(choiceText) is called for that addon's logging whenever the user picks anything.
 
-local VERSION = 1
+local VERSION = 2
 if AHScanAsk and (AHScanAsk.version or 0) >= VERSION then return end
 local Ask = AHScanAsk or {}
 AHScanAsk = Ask
@@ -24,6 +24,29 @@ Ask.offers = Ask.offers or {}       -- [addon] = { offers = {...}, info = "..." 
 Ask.order = Ask.order or {}         -- addon names in the order they offered
 Ask.listeners = Ask.listeners or {} -- [addon] = fn(choice)
 Ask.buttons = Ask.buttons or {}
+
+local TEXT = ({
+    esES = {
+        title = "¿Escanear la casa de subastas?",
+        full = "Escaneo completo (todos los addons)",
+        fullTip = "Un solo escaneo completo de la casa de subastas, que leen %s. Se permite uno cada 15 minutos; tarda un poco en un reino concurrido.",
+        later = "Ahora no",
+        laterTip = "Usa la casa de subastas ya. Escanea más tarde desde la ventana o el comando de cada addon.",
+    },
+    ptBR = {
+        title = "Escanear a Casa de Leilões?",
+        full = "Escaneamento completo (todos os addons)",
+        fullTip = "Um único escaneamento completo da Casa de Leilões, lido por %s. Permitido uma vez a cada 15 minutos; demora um pouco em um reino movimentado.",
+        later = "Agora não",
+        laterTip = "Use a Casa de Leilões já. Escaneie depois pela janela ou pelo comando de cada addon.",
+    },
+})[GetLocale() == "esMX" and "esES" or GetLocale()] or {
+    title = "Scan the Auction House?",
+    full = "Full scan (every addon)",
+    fullTip = "One full AH scan, read by %s. Allowed once every 15 minutes; takes a little while on a busy realm.",
+    later = "Not now",
+    laterTip = "Use the AH right away. Scan later from each addon's window or slash command.",
+}
 
 local SHOW_DELAY = 0.3              -- let every addon's AUCTION_HOUSE_SHOW handler offer first
 local WIDTH = 330
@@ -87,7 +110,7 @@ local function Build()
     end
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOP", 0, -16)
-    f.title:SetText("Scan the Auction House?")
+    f.title:SetText(TEXT.title)
     f.info = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.info:SetPoint("TOPLEFT", 18, -40)
     f.info:SetPoint("RIGHT", -18, 0)
@@ -140,8 +163,7 @@ function Ask.Show()
     if full then
         local readers = {}
         for _, addon in ipairs(Ask.order) do readers[#readers + 1] = addon end
-        Row("Full scan (every addon)", ("One full AH scan, read by %s. Allowed once every 15 minutes; takes a little while on a busy realm.")
-            :format(table.concat(readers, ", ")), "full scan via " .. full.addon, full.offer.run)
+        Row(TEXT.full, TEXT.fullTip:format(table.concat(readers, ", ")), "full scan via " .. full.addon, full.offer.run)
     end
     for _, addon in ipairs(Ask.order) do
         for _, offer in ipairs(Ask.offers[addon].offers) do
@@ -151,7 +173,7 @@ function Ask.Show()
         end
     end
     y = y - 4
-    Row("Not now", "Use the AH right away. Scan later from each addon's window or slash command.", "not now", nil)
+    Row(TEXT.later, TEXT.laterTip, "not now", nil)
     f:SetHeight(-y + 12)
     Place()
     f:Show()

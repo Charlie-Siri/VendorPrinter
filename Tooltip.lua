@@ -2,6 +2,7 @@
 -- (bags, profession reagent icons, links... anywhere WoW shows an item tooltip).
 local _, ns = ...
 local log = ns.Logger("Tooltip")
+local L = ns.L
 
 local logged = {}            -- itemIDs already logged this session (tooltips refresh constantly)
 local usage, usageVersion    -- [itemID] = number of recorded recipes using it, rebuilt when recipes change
@@ -10,9 +11,9 @@ local crafted = {}           -- [itemID] = true if one of your recipes makes it 
 local function AgoText(t)
     if not t then return nil end
     local seconds = time() - t
-    if seconds < 60 then return "just now" end
-    if SecondsToTime then return SecondsToTime(seconds, true) .. " ago" end
-    return math.floor(seconds / 60) .. " min ago"
+    if seconds < 60 then return L["just now"] end
+    if SecondsToTime then return (L["%s ago"]):format(SecondsToTime(seconds, true)) end
+    return (L["%d min ago"]):format(math.floor(seconds / 60))
 end
 
 local function UsageCount(itemID)
@@ -53,37 +54,37 @@ local function AddLines(tooltip, itemID)
     tooltip:AddLine("Vendor Printer", 0.2, 1, 0.6)
 
     if ah then
-        local label = db.ahQuick[itemID] and "  AH (cheapest listing)" or ("  AH (avg of cheapest %d)"):format(depth)
+        local label = db.ahQuick[itemID] and L["  AH (cheapest listing)"] or (L["  AH (avg of cheapest %d)"]):format(depth)
         local right = ns.Money(ah)
         local supply = db.ahSupply[itemID]
-        if supply and supply < depth then right = right .. (" |cffff8040(only %d listed)|r"):format(supply) end
+        if supply and supply < depth then right = right .. (L[" |cffff8040(only %d listed)|r"]):format(supply) end
         tooltip:AddDoubleLine(label, right, GOLD[1], GOLD[2], GOLD[3], WHITE[1], WHITE[2], WHITE[3])
     elseif uses then
-        tooltip:AddDoubleLine("  AH", "|cff888888no price (not listed or not scanned)|r", GOLD[1], GOLD[2], GOLD[3])
+        tooltip:AddDoubleLine(L["  AH"], L["|cff888888no price (not listed or not scanned)|r"], GOLD[1], GOLD[2], GOLD[3])
     end
 
     if vendor then
-        local right = ns.Money(vendor) .. (db.vendorLimited[itemID] and " |cffff8040(limited stock)|r" or "")
-        tooltip:AddDoubleLine("  Vendor buy", right, GOLD[1], GOLD[2], GOLD[3], WHITE[1], WHITE[2], WHITE[3])
+        local right = ns.Money(vendor) .. (db.vendorLimited[itemID] and L[" |cffff8040(limited stock)|r"] or "")
+        tooltip:AddDoubleLine(L["  Vendor buy"], right, GOLD[1], GOLD[2], GOLD[3], WHITE[1], WHITE[2], WHITE[3])
     end
 
     if ah and vendor then
         local _, source = ns.BestReagentPrice(itemID)
-        tooltip:AddDoubleLine("  Cheapest", source == "AH" and "Auction House" or "Vendor",
+        tooltip:AddDoubleLine(L["  Cheapest"], source == "AH" and L["Auction House"] or L["Vendor"],
             GOLD[1], GOLD[2], GOLD[3], 0.25, 1, 0.25)
     end
 
     -- Flip: bought from a vendor, worth more on the AH after the cut.
     local flip = db.settings.modules.flips and ns.FlipProfit(itemID)
     if flip and flip > 0 then
-        tooltip:AddDoubleLine("  AH flip profit", ("|cff40ff40%s|r each"):format(ns.Money(flip)),
+        tooltip:AddDoubleLine(L["  AH flip profit"], (L["|cff40ff40%s|r each"]):format(ns.Money(flip)),
             0.25, 1, 0.25, WHITE[1], WHITE[2], WHITE[3])
         local listed = db.ahListed[itemID]
-        tooltip:AddLine(("  Buy at vendor, sell on AH at %s%s"):format(ns.Money(db.ahMin[itemID]),
-            listed and (" (%d listed)"):format(listed) or ""), GREY[1], GREY[2], GREY[3])
+        tooltip:AddLine((L["  Buy at vendor, sell on AH at %s"]):format(ns.Money(db.ahMin[itemID]))
+            .. (listed and (" " .. (L["(%d listed)"]):format(listed)) or ""), GREY[1], GREY[2], GREY[3])
         local source = db.vendorSource[itemID]
         if source then
-            tooltip:AddLine(("  Sold by %s%s"):format(source.npc, source.zone ~= "" and (" (" .. source.zone .. ")") or ""),
+            tooltip:AddLine((L["  Sold by %s"]):format(source.npc) .. (source.zone ~= "" and (" (" .. source.zone .. ")") or ""),
                 GREY[1], GREY[2], GREY[3])
         end
     end
@@ -93,21 +94,21 @@ local function AddLines(tooltip, itemID)
         local net = ns.AHNet(itemID)
         if net then
             local listed = db.ahListed[itemID]
-            tooltip:AddDoubleLine("  You craft this: AH net", ns.Money(net) .. (listed and (" |cff999999(%d listed)|r"):format(listed) or ""),
+            tooltip:AddDoubleLine(L["  You craft this: AH net"], ns.Money(net) .. (listed and (" |cff999999" .. (L["(%d listed)"]):format(listed) .. "|r") or ""),
                 GOLD[1], GOLD[2], GOLD[3], WHITE[1], WHITE[2], WHITE[3])
         else
-            tooltip:AddDoubleLine("  You craft this", "|cff888888no AH price|r", GOLD[1], GOLD[2], GOLD[3])
+            tooltip:AddDoubleLine(L["  You craft this"], L["|cff888888no AH price|r"], GOLD[1], GOLD[2], GOLD[3])
         end
     end
 
     if uses then
-        tooltip:AddLine(("  Reagent in %d of your recipes"):format(uses), WHITE[1], WHITE[2], WHITE[3])
+        tooltip:AddLine((L["  Reagent in %d of your recipes"]):format(uses), WHITE[1], WHITE[2], WHITE[3])
     end
 
     if ah then
         local newest = math.max(db.ahScanTime or 0, db.ahReagentScanTime or 0)
         local ago = AgoText(newest > 0 and newest or nil)
-        if ago then tooltip:AddLine("  AH prices from " .. ago, GREY[1], GREY[2], GREY[3]) end
+        if ago then tooltip:AddLine((L["  AH prices from %s"]):format(ago), GREY[1], GREY[2], GREY[3]) end
     end
 
     if not logged[itemID] then

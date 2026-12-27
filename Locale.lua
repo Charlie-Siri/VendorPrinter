@@ -1,0 +1,3 @@
+local _, ns = ...
+
+ns.L = setmetatable({}, { __index = function(_, text) return text end })

@@ -3,6 +3,7 @@
 -- the Auctions tab is where undercuts show. Without Auction Tides the panel has no such button.
 local _, ns = ...
 local log = ns.Logger("AHPanel")
+local L = ns.L
 
 local panel
 
@@ -23,10 +24,10 @@ local function Update()
     local newest = math.max(ns.db.ahScanTime or 0, ns.db.ahReagentScanTime or 0)
     if newest > 0 then
         local age = time() - newest
-        panel.status:SetText("Prices: " .. (age < 60 and "just now" or
-            ((SecondsToTime and SecondsToTime(age, true) or (math.floor(age / 60) .. " min")) .. " old")))
+        panel.status:SetText((L["Prices: %s"]):format(age < 60 and L["just now"]
+            or (L["%s ago"]):format(SecondsToTime and SecondsToTime(age, true) or (L["%d min"]):format(math.floor(age / 60)))))
     else
-        panel.status:SetText("No AH prices yet")
+        panel.status:SetText(L["No AH prices yet"])
     end
 end
 
@@ -37,9 +38,9 @@ end
 
 -- Label, enabled, tooltip line. Our own scans share the AH's search results, so wait for them to finish.
 function ns.AuctionsScanButtonState()
-    local text, enabled, tip = TidesAPI().MyAuctionsScanState()
-    if enabled and not text:find("^Stop") and (ns.IsAHScanning() or ns.IsReagentScanning()) then
-        return text, false, "Wait for Vendor Printer's scan to finish."
+    local text, enabled, tip, running = TidesAPI().MyAuctionsScanState()
+    if enabled and not (running or text:find("^Stop")) and (ns.IsAHScanning() or ns.IsReagentScanning()) then
+        return text, false, L["Wait for Vendor Printer's scan to finish."]
     end
     return text, enabled, tip
 end
@@ -81,35 +82,35 @@ local function CreatePanel()
     title:SetPoint("TOP", 0, -10)
     title:SetText("Vendor Printer")
 
-    panel.full = Button("Full scan", -30, function()
+    panel.full = Button(L["Full scan"], -30, function()
         log.info("AH panel: full scan clicked")
         ns.StartAHScan(true)
-    end, "Full AH scan", "Every listing in one request: prices reagents, crafted items and flips. Allowed once per 15 minutes.")
+    end, L["Full AH scan"], L["Every listing in one request: prices reagents, crafted items and flips. Allowed once per 15 minutes."])
 
-    panel.items = Button("Scan items", -56, function()
+    panel.items = Button(L["Scan items"], -56, function()
         log.info("AH panel: item scan clicked (%s)", ns.IsReagentScanning() and "stop" or "start")
         ns.StartReagentScan(true)
-    end, "Scan your items", function()
+    end, L["Scan your items"], function()
         local list, counts = ns.ScanTargets()
-        return ("Checks %d items (%d reagents, %d crafted, %d vendor). No cooldown. Click again to stop.")
+        return (L["Checks %d items (%d reagents, %d crafted, %d vendor). No cooldown. Click again to stop."])
             :format(#list, counts.reagents, counts.outputs, counts.vendor)
     end)
 
     if hasTides then
-        panel.auctions = Button("Scan auctions", -82, function()
+        panel.auctions = Button(L["Scan auctions"], -82, function()
             local api = TidesAPI()
             log.info("AH panel: scan auctions clicked (Auction Tides API v%s)", tostring(api.version))
             api.ScanMyAuctions()
-        end, "Scan your auctions", function()
+        end, L["Scan your auctions"], function()
             local _, _, tip = ns.AuctionsScanButtonState()
             return tip
         end)
     end
 
-    Button("Open list", hasTides and -108 or -82, function()
+    Button(L["Open list"], hasTides and -108 or -82, function()
         log.info("AH panel: open list clicked")
         ns.ToggleWindow()
-    end, "Vendor Printer", "Open the recipe and flip list (/vp).")
+    end, "Vendor Printer", L["Open the recipe and flip list (/vp)."])
 
     panel.status = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     panel.status:SetPoint("BOTTOM", 0, 12)
@@ -140,7 +141,7 @@ end
 
 -- Under the AH window, in the row of addon buttons the AH addons share (AHButtons.lua): opens the list like /vp.
 AHButtonRow.Add("VendorPrinter", 4, "Vendor Printer", "Vendor Printer",
-    "Your recipes and flips, priced from the AH and the vendors (/vp).", function()
+    L["Your recipes and flips, priced from the AH and the vendors (/vp)."], function()
         log.info("AH button: open list clicked")
         ns.ToggleWindow()
     end)
